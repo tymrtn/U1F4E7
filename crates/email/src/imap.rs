@@ -200,6 +200,7 @@ pub struct ImapClient {
     /// True once this session has already emitted the "bare EXPUNGE fallback"
     /// warning, so [`expunge_uids`] warns at most once per connection.
     warned_bare_expunge: bool,
+    message_id_search: MessageIdSearch,
 }
 
 impl ImapClient {
@@ -292,6 +293,7 @@ pub async fn connect(account: &AccountWithCredentials) -> Result<ImapClient, Ima
     Ok(ImapClient {
         session: open_session(account).await?,
         warned_bare_expunge: false,
+        message_id_search: MessageIdSearch::for_host(&account.account.imap_host),
     })
 }
 
@@ -1868,6 +1870,24 @@ async fn uid_search_checked<T>(
 where
     T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + std::fmt::Debug + Send,
 {
+    uid_search_response(session, criterion)
+        .await?
+        .ok_or_else(|| {
+            ImapError::Protocol(format!(
+                "UID SEARCH {criterion}: the server said OK but sent no SEARCH response"
+            ))
+        })
+}
+
+/// [`uid_search_checked`], with `None` for a search the server completed OK
+/// without a SEARCH response.
+async fn uid_search_response<T>(
+    session: &mut Session<T>,
+    criterion: &str,
+) -> Result<Option<Vec<u32>>, ImapError>
+where
+    T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + std::fmt::Debug + Send,
+{
     let label = format!("UID SEARCH {criterion}");
     let tag = session
         .run_command(&label)
@@ -1900,14 +1920,11 @@ where
                         information.as_deref(),
                     ));
                 }
-                let mut uids = found.ok_or_else(|| {
-                    ImapError::Protocol(format!(
-                        "{label}: the server said OK but sent no SEARCH response"
-                    ))
-                })?;
-                uids.sort_unstable();
-                uids.dedup();
-                return Ok(uids);
+                return Ok(found.map(|mut uids| {
+                    uids.sort_unstable();
+                    uids.dedup();
+                    uids
+                }));
             }
             _ => {}
         }
@@ -2629,7 +2646,13 @@ pub async fn find_uid_by_message_id(
     folder: &str,
     message_id: &str,
 ) -> Result<Option<u32>, ImapError> {
-    find_uid_by_message_id_in(&mut client.session, folder, message_id).await
+    find_uid_by_message_id_in(
+        &mut client.session,
+        folder,
+        message_id,
+        client.message_id_search,
+    )
+    .await
 }
 
 /// [`find_uid_by_message_id`] over any transport, so the scripted-server tests
@@ -2638,6 +2661,7 @@ async fn find_uid_by_message_id_in<T>(
     session: &mut Session<T>,
     folder: &str,
     message_id: &str,
+    search: MessageIdSearch,
 ) -> Result<Option<u32>, ImapError>
 where
     T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + std::fmt::Debug + Send,
@@ -2651,8 +2675,8 @@ where
 
     // A refused search is an error, never "not there": restore and migrate
     // append a copy, and unsnooze moves the stored UID, on that answer.
-    let search_query = message_id_search_query(message_id)?;
-    Ok(uid_search_checked(session, &search_query)
+    Ok(search
+        .candidates(session, message_id)
         .await?
         .first()
         .copied())
@@ -2698,6 +2722,66 @@ pub enum ExactMessageIdMatch {
     Ambiguous,
 }
 
+/// How the connected server looks a message up by its Message-ID header.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum MessageIdSearch {
+    /// RFC 3501: `HEADER` matches any part of the value, and every completed
+    /// search sends a SEARCH line.
+    Standard,
+    /// iCloud: `HEADER` matches the whole value only, so the ID is found with
+    /// its angle brackets and never without them, and a search that matches
+    /// nothing is a tagged OK with no SEARCH line.
+    ICloud,
+}
+
+impl MessageIdSearch {
+    fn for_host(imap_host: &str) -> Self {
+        if imap_host.trim().eq_ignore_ascii_case("imap.mail.me.com") {
+            Self::ICloud
+        } else {
+            Self::Standard
+        }
+    }
+
+    fn query(self, message_id: &str) -> Result<String, ImapError> {
+        let header = |value: &str| {
+            Ok::<_, ImapError>(format!(
+                "HEADER Message-ID {}",
+                imap_quoted_string_arg(value)?
+            ))
+        };
+        match (self, normalize_message_id(message_id)) {
+            // The bare form still finds a message sent without the brackets.
+            (Self::ICloud, Some(bare)) => Ok(format!(
+                "OR {} {}",
+                header(&format!("<{bare}>"))?,
+                header(&bare)?
+            )),
+            _ => header(message_id),
+        }
+    }
+
+    /// The UIDs, in the folder open on `session`, whose Message-ID header may
+    /// be `message_id`. A search the server refuses or never finishes is an
+    /// error, never "no such message".
+    async fn candidates<T>(
+        self,
+        session: &mut Session<T>,
+        message_id: &str,
+    ) -> Result<Vec<u32>, ImapError>
+    where
+        T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + std::fmt::Debug + Send,
+    {
+        let query = self.query(message_id)?;
+        match self {
+            Self::Standard => uid_search_checked(session, &query).await,
+            Self::ICloud => Ok(uid_search_response(session, &query)
+                .await?
+                .unwrap_or_default()),
+        }
+    }
+}
+
 /// Resolve a Message-ID to a single UID by exact header match, distinguishing
 /// zero / unique / ambiguous outcomes.
 ///
@@ -2734,7 +2818,13 @@ pub async fn find_uids_by_exact_message_id(
     folder: &str,
     message_id: &str,
 ) -> Result<Vec<u32>, ImapError> {
-    find_uids_by_exact_message_id_in(&mut client.session, folder, message_id).await
+    find_uids_by_exact_message_id_in(
+        &mut client.session,
+        folder,
+        message_id,
+        client.message_id_search,
+    )
+    .await
 }
 
 /// [`find_uids_by_exact_message_id`] over any transport, so the
@@ -2743,6 +2833,7 @@ async fn find_uids_by_exact_message_id_in<T>(
     session: &mut Session<T>,
     folder: &str,
     message_id: &str,
+    search: MessageIdSearch,
 ) -> Result<Vec<u32>, ImapError>
 where
     T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + std::fmt::Debug + Send,
@@ -2756,8 +2847,7 @@ where
 
     // A refused search is an error, never "no such message": a draft edit
     // appends its replacement, and a send appends a Sent copy, on that answer.
-    let search_query = message_id_search_query(message_id)?;
-    let candidate_uids = uid_search_checked(session, &search_query).await?;
+    let candidate_uids = search.candidates(session, message_id).await?;
     if candidate_uids.is_empty() {
         return Ok(Vec::new());
     }
@@ -2867,13 +2957,6 @@ pub async fn evidence_search_selected_header_uids(
 ) -> Result<Vec<u32>, ImapError> {
     let query = evidence_header_search_query(header_name, value)?;
     evidence_search_selected_uids(client, &query).await
-}
-
-fn message_id_search_query(message_id: &str) -> Result<String, ImapError> {
-    Ok(format!(
-        "HEADER Message-ID {}",
-        imap_quoted_string_arg(message_id)?
-    ))
 }
 
 pub fn evidence_header_search_query(header_name: &str, value: &str) -> Result<String, ImapError> {
@@ -3838,7 +3921,9 @@ Subject: hi\r\n\r\nbody\r\n";
     #[test]
     fn test_message_id_search_query_quotes_plain_message_id() {
         assert_eq!(
-            message_id_search_query("<abc@example.com>").unwrap(),
+            MessageIdSearch::Standard
+                .query("<abc@example.com>")
+                .unwrap(),
             r#"HEADER Message-ID "<abc@example.com>""#
         );
     }
@@ -3846,14 +3931,24 @@ Subject: hi\r\n\r\nbody\r\n";
     #[test]
     fn test_message_id_search_query_escapes_untrusted_syntax() {
         assert_eq!(
-            message_id_search_query(r#"<a" OR ALL \ "b@example.com>"#).unwrap(),
+            MessageIdSearch::Standard
+                .query(r#"<a" OR ALL \ "b@example.com>"#)
+                .unwrap(),
             r#"HEADER Message-ID "<a\" OR ALL \\ \"b@example.com>""#
+        );
+        assert_eq!(
+            MessageIdSearch::ICloud
+                .query(r#"<a" OR ALL \ "b@example.com>"#)
+                .unwrap(),
+            r#"OR HEADER Message-ID "<a\" OR ALL \\ \"b@example.com>" HEADER Message-ID "a\" OR ALL \\ \"b@example.com""#
         );
     }
 
     #[test]
     fn test_message_id_search_query_rejects_crlf() {
-        assert!(message_id_search_query("<a@example.com>\r\nALL").is_err());
+        for search in [MessageIdSearch::Standard, MessageIdSearch::ICloud] {
+            assert!(search.query("<a@example.com>\r\nALL").is_err());
+        }
     }
 
     #[test]
@@ -5423,9 +5518,11 @@ Content-Type: multipart/mixed; boundary=\"b\"\r\n\r\n\
             }
             "message ids" => fetch_message_headers_in(s, "INBOX", "7").await.map(drop),
             "probe" => probe_uid_in(s, "INBOX", 7).await.map(drop),
-            "exact message id" => find_uids_by_exact_message_id_in(s, "INBOX", "a@b.test")
-                .await
-                .map(drop),
+            "exact message id" => {
+                find_uids_by_exact_message_id_in(s, "INBOX", "a@b.test", MessageIdSearch::Standard)
+                    .await
+                    .map(drop)
+            }
             "search" => search_in(s, "INBOX", "FROM a@b.test", 5).await.map(drop),
             _ => unreachable!("{which}"),
         };
@@ -5480,12 +5577,16 @@ Content-Type: multipart/mixed; boundary=\"b\"\r\n\r\n\
         let s = &mut session;
         let result = match which {
             "uid list" => list_selected_uids_in(s).await.map(drop),
-            "find uid" => find_uid_by_message_id_in(s, "INBOX", "a@b.test")
-                .await
-                .map(drop),
-            "exact message id" => find_uids_by_exact_message_id_in(s, "INBOX", "a@b.test")
-                .await
-                .map(drop),
+            "find uid" => {
+                find_uid_by_message_id_in(s, "INBOX", "a@b.test", MessageIdSearch::Standard)
+                    .await
+                    .map(drop)
+            }
+            "exact message id" => {
+                find_uids_by_exact_message_id_in(s, "INBOX", "a@b.test", MessageIdSearch::Standard)
+                    .await
+                    .map(drop)
+            }
             "evidence" => evidence_search_selected_uids_in(s, "FROM a@b.test")
                 .await
                 .map(drop),
@@ -5543,6 +5644,110 @@ Content-Type: multipart/mixed; boundary=\"b\"\r\n\r\n\
             }
         }
         assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+
+    /// What iCloud answers when a search matches nothing.
+    const OK_WITHOUT_SEARCH: &[&str] = &["{tag} OK Search completed"];
+    const ICLOUD_QUERY: &str =
+        r#"UID SEARCH OR HEADER Message-ID "<a@b.test>" HEADER Message-ID "a@b.test""#;
+
+    /// Both Message-ID lookups on `host`, each against a server that answers
+    /// the search with `reply` and holds UID 4 (`a@b.test`) and UID 9
+    /// (`xa@b.test`): the first hit, the exact hits and the searches sent.
+    async fn message_id_lookups(
+        host: &str,
+        reply: &[&str],
+    ) -> (
+        Result<Option<u32>, ImapError>,
+        Result<Vec<u32>, ImapError>,
+        Vec<String>,
+    ) {
+        let search = MessageIdSearch::for_host(host);
+        let (mut session, server) =
+            scripted_session(vec![opened_turn("SELECT"), reply_turn("UID SEARCH", reply)]).await;
+        let first = find_uid_by_message_id_in(&mut session, "Sent", "a@b.test", search).await;
+        drop(session);
+        let mut searches = vec![server.await.unwrap()[1].clone()];
+
+        let mut turns = vec![opened_turn("SELECT"), reply_turn("UID SEARCH", reply)];
+        if reply.len() > 1 {
+            let header = |seq: u32, uid: u32, id: &str| {
+                let header = format!("Message-ID: <{id}>\r\n\r\n");
+                format!(
+                    "* {seq} FETCH (UID {uid} RFC822.SIZE 100 BODY[HEADER.FIELDS (MESSAGE-ID)] {{{}}}\r\n{header})",
+                    header.len()
+                )
+            };
+            turns.push(reply_turn(
+                "UID FETCH",
+                &[
+                    &header(1, 4, "a@b.test"),
+                    &header(2, 9, "xa@b.test"),
+                    "{tag} OK Fetch completed",
+                ],
+            ));
+        }
+        let (mut session, server) = scripted_session(turns).await;
+        let exact =
+            find_uids_by_exact_message_id_in(&mut session, "Sent", "a@b.test", search).await;
+        drop(session);
+        searches.push(server.await.unwrap()[1].clone());
+        (first, exact, searches)
+    }
+
+    /// iCloud matches the whole header value, so a search for the bare ID
+    /// finds nothing even when the folder holds the message, and it answers
+    /// a search with no match with OK and no SEARCH response.
+    #[tokio::test]
+    async fn icloud_is_asked_for_the_message_id_in_its_angle_brackets() {
+        for host in ["imap.mail.me.com", "IMAP.mail.me.com "] {
+            let (first, exact, searches) =
+                message_id_lookups(host, &["* SEARCH 4 9", "{tag} OK Search completed"]).await;
+            assert_eq!(first.unwrap(), Some(4));
+            assert_eq!(exact.unwrap(), vec![4]);
+            assert!(
+                searches.iter().all(|s| s.ends_with(ICLOUD_QUERY)),
+                "{searches:?}"
+            );
+
+            let (first, exact, searches) = message_id_lookups(host, OK_WITHOUT_SEARCH).await;
+            assert_eq!(first.unwrap(), None);
+            assert_eq!(exact.unwrap(), Vec::<u32>::new());
+            assert!(
+                searches.iter().all(|s| s.ends_with(ICLOUD_QUERY)),
+                "{searches:?}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn icloud_refused_or_cut_off_lookups_still_fail() {
+        for (reply, expected) in [
+            ("{tag} NO [UNAVAILABLE] backend down", "backend down"),
+            ("{tag} BAD Unknown criteria", "Unknown criteria"),
+            ("* SEARCH 7", "connection lost before the tagged reply"),
+        ] {
+            let (first, exact, _) = message_id_lookups("imap.mail.me.com", &[reply]).await;
+            for error in [first.unwrap_err(), exact.unwrap_err()] {
+                assert!(error.to_string().contains(expected), "{error}");
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn other_hosts_keep_the_plain_query_and_the_strict_answer() {
+        for host in ["imap.mail.me.com.example", "imap.example.test"] {
+            let (first, exact, searches) = message_id_lookups(host, OK_WITHOUT_SEARCH).await;
+            for error in [first.unwrap_err(), exact.unwrap_err()] {
+                assert!(error.to_string().contains("no SEARCH response"), "{error}");
+            }
+            assert!(
+                searches
+                    .iter()
+                    .all(|s| s.ends_with(r#"UID SEARCH HEADER Message-ID "a@b.test""#)),
+                "{searches:?}"
+            );
+        }
     }
 
     /// Gmail interleaves unsolicited FETCH updates (no RFC822.SIZE) for its

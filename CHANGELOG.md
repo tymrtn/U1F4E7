@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Mail you send from an iCloud account gets its copy in Sent again, and Envelope can find iCloud messages by their Message-ID. iCloud matches a Message-ID only with its angle brackets, but Envelope searched without them, so it never found the message. Since 1.3.22 it also took iCloud's reply to a search with no match for a failure, so it saved no Sent copy and left the Drafts copy of sent mail behind. Snooze, draft edits, restore and migrate use the same search. Other servers are asked exactly as before.
+
 ## [1.3.26] — 2026-10-14
 
 Proton Mail now works through Proton Mail Bridge, the app that comes with paid Proton plans and serves your mailbox over IMAP and SMTP on your own computer. You can tell Envelope to trust Bridge's own certificate for that one account, and IMAP can start TLS with STARTTLS the way Bridge expects. This support was tested against a stand-in server shaped like Bridge, on 127.0.0.1 with STARTTLS and a self-signed certificate; it hasn't been tested against Bridge itself. Every IMAP connection also gives up after 20 seconds when the server takes it and never finishes setting up TLS, where before it could wait forever.
