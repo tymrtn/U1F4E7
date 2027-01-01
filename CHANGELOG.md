@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.27] — 2027-01-01
+
 ### Fixed
 
 - Mail you send from an iCloud account gets its copy in Sent again, and Envelope can find iCloud messages by their Message-ID. iCloud matches a Message-ID only with its angle brackets, but Envelope searched without them, so it never found the message. Since 1.3.22 it also took iCloud's reply to a search with no match for a failure, so it saved no Sent copy and left the Drafts copy of sent mail behind. Snooze, draft edits, restore and migrate use the same search. Other servers are asked exactly as before.
