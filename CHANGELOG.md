@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Deleting, moving or flagging mail no longer hangs when the connection drops. If the server hung up while it was answering, Envelope read the dead connection forever, using a full CPU core and never finishing. It now stops and reports the error.
+
 ## [1.3.28] — 2027-01-02
 
 ### Fixed
