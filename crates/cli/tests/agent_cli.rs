@@ -1080,6 +1080,59 @@ fn cli_draft_send_with_draft_only_token_does_not_queue() {
     assert_eq!(send_after(home, &draft_id), None);
 }
 
+/// Approve a draft the way a person does: the dashboard offers Approve only
+/// while the draft waits for review, for the revision on screen.
+fn approve_on_dashboard(home: &Path, draft_id: &str) {
+    let db = open_db(home);
+    let draft = db.get_draft(draft_id).unwrap().unwrap();
+    assert_eq!(
+        draft.status.as_str(),
+        "pending_review",
+        "the dashboard offers Approve only for a draft waiting for review"
+    );
+    db.approve_draft_revision(
+        draft_id,
+        draft.revision,
+        "human:dashboard",
+        &chrono::Utc::now().to_rfc3339(),
+    )
+    .expect("approve");
+}
+
+#[test]
+fn a_person_can_approve_what_a_confirm_token_sent() {
+    let temp = tempfile::tempdir().expect("temp HOME");
+    let home = temp.path();
+    seed_account(home);
+    let token = create_agent_token(home, "skippy");
+    set_send_policy(home, "skippy", "confirm-send", None);
+
+    let out = run_as(home, &token, &send_args("a@b.test", &[]));
+    let payload = json_stdout(&out);
+    assert_eq!(payload["status"], "drafted", "{payload}");
+    assert_eq!(
+        payload["confirmation"],
+        json!({"required": "human_approval", "surface": "dashboard"})
+    );
+    let draft_id = payload["draft_id"].as_str().expect("draft id");
+
+    approve_on_dashboard(home, draft_id);
+    let out = run_as(
+        home,
+        &token,
+        &[
+            "--json",
+            "draft",
+            "send",
+            draft_id,
+            "--attr",
+            "informational",
+        ],
+    );
+    let payload = json_stdout(&out);
+    assert_eq!(payload["status"], "scheduled", "{payload}");
+}
+
 #[test]
 fn cli_draft_send_with_confirm_token_requires_human_approval() {
     let temp = tempfile::tempdir().expect("temp HOME");
@@ -1105,15 +1158,7 @@ fn cli_draft_send_with_confirm_token_requires_human_approval() {
     );
     assert_eq!(send_after(home, &draft_id), None);
 
-    let db = open_db(home);
-    let draft = db.get_draft(&draft_id).unwrap().unwrap();
-    db.record_draft_human_approval(
-        &draft_id,
-        draft.revision,
-        "human:dashboard",
-        &chrono::Utc::now().to_rfc3339(),
-    )
-    .expect("approve");
+    approve_on_dashboard(home, &draft_id);
     let out = run_as(home, &token, &args);
     let payload = json_stdout(&out);
     assert_eq!(payload["status"], "scheduled", "{payload}");

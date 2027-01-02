@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- You can approve mail from an agent set to ask before sending (`confirm-send`). Envelope saved the agent's message as a plain draft, but the dashboard offers Approve only for drafts waiting for review, so the draft never appeared on the Review page and the agent could never send it. The only way to send it was to do it yourself. An agent's `send` or `reply` is now listed on the Review page, where you open it to approve it, and so is a draft the agent tries to send before you have approved it or after it was edited. Once you approve it, the agent's `send_draft` goes through. The Drafts list shows drafts waiting for approval along with the rest.
+
 ## [1.3.27] — 2027-01-01
 
 ### Fixed

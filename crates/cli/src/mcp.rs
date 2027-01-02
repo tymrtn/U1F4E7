@@ -893,6 +893,7 @@ async fn handle_send(
                 references: &[],
                 attachments: &attachment_snapshots,
                 metadata: json!({}),
+                awaiting_approval,
             };
             let draft = saved_in_mailbox(&db, &creds, held).await?;
             let mut result = json!({
@@ -1411,6 +1412,7 @@ async fn handle_reply(
                     "references": headers.references.clone(),
                     "source": {"folder": folder, "uid": uid},
                 }),
+                awaiting_approval,
             };
             let draft = saved_in_mailbox(&db, &creds, held).await?;
             let mut result = json!({
@@ -1865,6 +1867,8 @@ async fn handle_send_draft(
                     "ui": ui::draft_ui(&draft.account_id, &draft.id),
                 });
                 if send_mode == SendMode::ConfirmSend {
+                    db.hold_draft_for_approval(&draft.id)
+                        .map_err(|e| format!("{e:#}"))?;
                     refusal["confirmation"] = agent_context::human_approval_hint();
                 }
                 return Err(refusal.to_string());

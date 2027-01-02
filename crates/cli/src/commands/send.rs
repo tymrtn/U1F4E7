@@ -164,6 +164,10 @@ pub async fn run(
                     .context("failed to persist draft attachments")?;
             }
             persist_from_override(&db, &draft.id, from)?;
+            if awaiting_approval {
+                db.hold_draft_for_approval(&draft.id)
+                    .context("failed to hold the draft for approval")?;
+            }
             let attachment_summary = attachment_summaries(&draft_attachments);
             if json {
                 let mut body = crate::commands::contract::send_body::cli_drafted(
