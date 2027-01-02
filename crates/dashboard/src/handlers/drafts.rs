@@ -455,7 +455,7 @@ pub async fn list(
         }
     };
 
-    match db.list_drafts(&account.id, Some("draft"), 100, 0) {
+    match db.list_active_drafts(&account.id, 100) {
         Ok(drafts) => Json(json!({ "drafts": drafts_json(&drafts) })).into_response(),
         Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, format!("db error: {e}")).into_response(),
     }

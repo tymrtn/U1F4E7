@@ -527,6 +527,19 @@ impl Database {
         Ok(())
     }
 
+    /// Move an unqueued draft to `pending_review`, where the dashboard lists it
+    /// on the Review page and offers Approve. [`Self::approve_draft_revision`]
+    /// returns it to `draft`. A draft someone queued, or one in any other
+    /// status, is left as it is.
+    pub fn hold_draft_for_approval(&self, id: &str) -> Result<()> {
+        self.conn().execute(
+            "UPDATE drafts SET status = 'pending_review', updated_at = datetime('now')
+             WHERE id = ?1 AND status = 'draft' AND send_after IS NULL",
+            params![id],
+        )?;
+        Ok(())
+    }
+
     /// Explain why a status/revision-guarded draft UPDATE matched zero rows,
     /// in precedence order: the draft does not exist → [`StoreError::DraftNotFound`];
     /// it is in a non-editable state (`sending`/`sent`/`discarded`) →
@@ -1699,6 +1712,22 @@ impl Database {
         }
         tx.commit()?;
         Ok(())
+    }
+
+    /// An account's unsent drafts, newest first: the ones
+    /// [`Self::count_active_drafts`] counts, so a draft waiting for approval is
+    /// listed beside the rest.
+    pub fn list_active_drafts(&self, account_id: &str, limit: u32) -> Result<Vec<Draft>> {
+        let mut stmt = self.conn().prepare(
+            "SELECT id, account_id, status, to_addr, cc_addr, bcc_addr, reply_to, subject,
+                    text_content, html_content, in_reply_to, metadata, attachments, message_id,
+                    send_after, snoozed_until, created_at, updated_at, sent_at, created_by,
+                    imap_uid, revision
+             FROM drafts WHERE account_id = ?1 AND status IN ('draft', 'pending_review')
+             ORDER BY updated_at DESC LIMIT ?2",
+        )?;
+        let rows = stmt.query_map(params![account_id, limit], Self::map_draft)?;
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
     }
 
     /// Count drafts with actionable/pending status: `draft` or `pending_review`.
@@ -3810,6 +3839,60 @@ mod tests {
             .unwrap_err(),
             StoreError::DraftNotEditable(_)
         ));
+    }
+
+    /// Holding a draft for approval makes it approvable and keeps it listed,
+    /// but never pulls back one that is already queued or decided.
+    #[test]
+    fn hold_draft_for_approval_moves_only_an_unqueued_draft() {
+        let db = setup();
+        let draft = |subject: &str| {
+            db.create_draft(
+                "acc1",
+                "to@test.com",
+                Some(subject),
+                Some("Body"),
+                None,
+                None,
+                None,
+                None,
+                Some("mcp"),
+            )
+            .unwrap()
+            .id
+        };
+        let held = draft("held");
+        let queued = draft("queued");
+        let revision = db.get_draft(&queued).unwrap().unwrap().revision;
+        db.queue_draft_with_human_send(
+            &queued,
+            revision,
+            "2026-07-10T09:00:00Z",
+            "human:dashboard",
+            "2026-07-10T08:59:00Z",
+        )
+        .unwrap();
+        let blocked = draft("blocked");
+        db.update_draft_status(&blocked, DraftStatus::Blocked)
+            .unwrap();
+        for id in [&held, &queued, &blocked] {
+            db.hold_draft_for_approval(id).unwrap();
+        }
+
+        let status = |id: &str| db.get_draft(id).unwrap().unwrap().status;
+        assert_eq!(status(&held), DraftStatus::PendingReview);
+        assert_eq!(status(&queued), DraftStatus::Draft);
+        assert_eq!(status(&blocked), DraftStatus::Blocked);
+        let mut listed: Vec<String> = db
+            .list_active_drafts("acc1", 100)
+            .unwrap()
+            .into_iter()
+            .map(|d| d.id)
+            .collect();
+        listed.sort();
+        let mut active = vec![held, queued];
+        active.sort();
+        assert_eq!(listed, active);
     }
 
     /// The atomic approve primitive also rolls the status flip back when the

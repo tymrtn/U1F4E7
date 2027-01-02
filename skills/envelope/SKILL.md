@@ -59,8 +59,9 @@ Envelope as a send block.
 - `send`, `reply`, and `send_draft` are available. Apply the active
   send-mode as context for the send.
 - Under `confirm-send`, `send` and `reply` return a draft with
-  `confirmation.required: human_approval`. Ask the user to approve it in the
-  dashboard, then call `send_draft`. `confirm_send` alone does not approve.
+  `confirmation.required: human_approval`. Ask the user to approve it on the
+  dashboard's Review page, then call `send_draft`. `confirm_send` alone does
+  not approve.
 - Discover accounts with `accounts` / `envelope accounts list --json`. Pass
   explicit `--account` / `account`. Never invent a From/CC.
 

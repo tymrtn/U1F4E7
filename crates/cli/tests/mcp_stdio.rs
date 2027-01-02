@@ -1601,7 +1601,98 @@ fn confirm_ceiling_drafts_with_approval_hint() {
     let draft_id = payload["draft_id"].as_str().expect("draft id");
     let (send_after, status) = draft_schedule(home, draft_id);
     assert_eq!(send_after, None, "the draft waits for a human");
-    assert_eq!(status, "draft");
+    assert_eq!(
+        status, "pending_review",
+        "where the dashboard offers Approve"
+    );
+}
+
+/// Approve a draft the way a person does: the dashboard offers Approve only
+/// while the draft waits for review, for the revision on screen.
+fn approve_on_dashboard(home: &std::path::Path, draft_id: &str) {
+    let db = envelope_email_store::Database::open(&db_path(home)).expect("open db");
+    let draft = db
+        .get_draft(draft_id)
+        .expect("read draft")
+        .expect("draft exists");
+    assert_eq!(
+        draft.status.as_str(),
+        "pending_review",
+        "the dashboard offers Approve only for a draft waiting for review"
+    );
+    db.approve_draft_revision(
+        draft_id,
+        draft.revision,
+        "human:dashboard",
+        &chrono::Utc::now().to_rfc3339(),
+    )
+    .expect("approve");
+}
+
+#[test]
+fn a_person_can_approve_what_a_confirm_send_agent_sent() {
+    let temp = tempfile::tempdir().expect("temp HOME");
+    let home = temp.path();
+    seed_account(home);
+    make_send_only(home);
+    let (token, _agent_id) = create_agent(home, "skippy");
+    set_policy(home, "skippy", "send", "confirm-send");
+
+    let (payload, is_error) = tool_call(
+        home,
+        Some(&token),
+        "send",
+        json!({
+            "to": "a@b.test",
+            "subject": "hi",
+            "body": "x",
+            "attributes": ["informational"],
+            "send_mode": "confirm-send"
+        }),
+    );
+    assert!(!is_error, "{payload}");
+    let draft_id = payload["draft_id"].as_str().expect("draft id");
+
+    approve_on_dashboard(home, draft_id);
+    let (payload, is_error) = tool_call(
+        home,
+        Some(&token),
+        "send_draft",
+        confirmed_send_draft(draft_id),
+    );
+    assert!(!is_error, "the approved revision may be sent: {payload}");
+    assert_eq!(payload["status"], "scheduled", "{payload}");
+}
+
+#[test]
+fn a_denied_send_draft_asks_for_the_approval_it_needs() {
+    let temp = tempfile::tempdir().expect("temp HOME");
+    let home = temp.path();
+    seed_account(home);
+    let (token, _agent_id) = create_agent(home, "skippy");
+    set_policy(home, "skippy", "send", "confirm-send");
+    let send = |draft_id: &str| {
+        tool_call(
+            home,
+            Some(&token),
+            "send_draft",
+            confirmed_send_draft(draft_id),
+        )
+    };
+
+    // A draft nobody has reviewed, then one edited after its approval.
+    let draft_id = create_local_draft(home, "a@b.test");
+    let (payload, is_error) = send(&draft_id);
+    assert!(is_error, "{payload}");
+    approve_on_dashboard(home, &draft_id);
+    bump_draft_revision(home, &draft_id);
+    let (payload, is_error) = send(&draft_id);
+    assert!(is_error, "the edit needs a new approval: {payload}");
+
+    approve_on_dashboard(home, &draft_id);
+    let (payload, is_error) = send(&draft_id);
+    assert!(!is_error, "the approved edit may be sent: {payload}");
+    assert_eq!(payload["status"], "scheduled", "{payload}");
 }
 
 #[test]
@@ -1646,7 +1737,7 @@ fn send_draft_confirm_requires_current_human_approval() {
     );
     let (send_after, status) = draft_schedule(home, &edited);
     assert_eq!(send_after, None, "a denied draft must never be queued");
-    assert_eq!(status, "draft");
+    assert_eq!(status, "pending_review", "it waits for the new approval");
 }
 
 #[test]

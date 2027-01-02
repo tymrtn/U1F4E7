@@ -657,6 +657,8 @@ pub(crate) struct HeldDraft<'a> {
     pub attachments: &'a [serde_json::Value],
     /// Metadata the caller adds, such as a reply's `draft_kind` and `source`.
     pub metadata: serde_json::Value,
+    /// Whether a person must approve the draft before the agent may send it.
+    pub awaiting_approval: bool,
 }
 
 /// A saved [`HeldDraft`]. `not_in_mailbox` holds the APPEND failure when the
@@ -771,6 +773,10 @@ async fn save_held_draft_with(
     }
     db.set_draft_metadata(&draft.id, &metadata)
         .context("failed to persist draft metadata")?;
+    if held.awaiting_approval {
+        db.hold_draft_for_approval(&draft.id)
+            .context("failed to hold the draft for approval")?;
+    }
 
     let draft = db
         .get_draft(&draft.id)
@@ -2088,7 +2094,7 @@ pub async fn run_list(account: Option<&str>, json: bool, backend: CredentialBack
 /// Fallback: list drafts from local SQLite when IMAP is unavailable.
 fn run_list_local(db: &Database, account_id: &str, json: bool) -> Result<()> {
     let drafts = db
-        .list_drafts(account_id, Some("draft"), 100, 0)
+        .list_active_drafts(account_id, 100)
         .context("failed to list drafts")?;
 
     if json {
@@ -2412,6 +2418,10 @@ pub async fn run_send(
                         return Ok(());
                     }
                     SendPolicyDecision::Denied(denial) => {
+                        if send_mode == SendMode::ConfirmSend {
+                            db.hold_draft_for_approval(&draft.id)
+                                .context("failed to hold the draft for approval")?;
+                        }
                         if json {
                             let mut refusal = serde_json::json!({
                                 "status": "denied",
@@ -4970,7 +4980,29 @@ mod tests {
             references,
             attachments,
             metadata: serde_json::json!({"draft_kind": "reply"}),
+            awaiting_approval: false,
         }
+    }
+
+    #[tokio::test]
+    async fn a_reply_that_needs_approval_is_held_for_review() {
+        let db = Database::open_memory().unwrap();
+        let creds = held_draft_account(&db);
+
+        let saved = save_held_draft_with(
+            &db,
+            &creds,
+            HeldDraft {
+                awaiting_approval: true,
+                ..held_reply(&[], &[])
+            },
+            async |_: &[u8], _: &str| Ok(("Drafts".to_string(), Some(7))),
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(saved.draft.status, DraftStatus::PendingReview);
+        assert_eq!(saved.draft.imap_uid, Some(7));
     }
 
     #[tokio::test]

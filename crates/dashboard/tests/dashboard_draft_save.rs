@@ -197,6 +197,51 @@ async fn discarding_a_saved_draft_removes_it_from_the_drafts_list() {
     );
 }
 
+// A draft an agent left for approval is still in the mailbox's Drafts folder,
+// so the Drafts box lists it, and Approve puts it back to a plain draft.
+#[tokio::test]
+async fn a_draft_waiting_for_approval_stays_in_the_drafts_list() {
+    let state = state();
+    let db = state.db.clone();
+    let app = dashboard_router(state);
+    let token = mint_csrf(&app).await;
+    let draft = {
+        let db = db.lock().await;
+        let draft = db
+            .create_draft(
+                "acc1",
+                "reader@example.test",
+                Some("Needs a yes"),
+                Some("x"),
+                None,
+                None,
+                None,
+                None,
+                Some("mcp"),
+            )
+            .unwrap();
+        db.update_draft_status(&draft.id, DraftStatus::PendingReview)
+            .unwrap();
+        draft
+    };
+
+    let listed = get_json(&app, "/api/accounts/acc1/drafts").await;
+    assert_eq!(listed["drafts"][0]["id"], draft.id.as_str(), "{listed}");
+    assert_eq!(listed["drafts"][0]["status"], "pending_review", "{listed}");
+
+    let (status, body) = post(
+        &app,
+        &format!("/api/accounts/acc1/drafts/{}/approve", draft.id),
+        &token,
+        serde_json::json!({ "expected_revision": draft.revision }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{}", String::from_utf8_lossy(&body));
+    let listed = get_json(&app, "/api/accounts/acc1/drafts").await;
+    assert_eq!(listed["drafts"].as_array().unwrap().len(), 1, "{listed}");
+    assert_eq!(listed["drafts"][0]["status"], "draft", "{listed}");
+}
+
 // A sent draft's server copy is the record of what went out: discard refuses
 // before it goes anywhere near the mailbox.
 #[tokio::test]
