@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Envelope — one inbox for you and your agents</title>
-  <meta name="description" content="All your email accounts in one inbox on your own machine, shared with your agents over CLI, JSON and MCP. Works with the IMAP accounts you already have.">
+  <title>Envelope: one inbox for all your email accounts and your agents</title>
+  <meta name="description" content="Read Gmail, iCloud, Fastmail and your own domain in one app on your Mac or Linux machine. Claude Code, Codex and other agents work from the same accounts, and their drafts wait for you to send them.">
   <link rel="canonical" href="https://u1f4e7.com/">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>%E2%9C%89%EF%B8%8F</text></svg>">
   <meta name="theme-color" content="#0b1020">
@@ -12,233 +12,264 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Envelope">
   <meta property="og:url" content="https://u1f4e7.com/">
-  <meta property="og:title" content="Envelope — one inbox for you and your agents">
-  <meta property="og:description" content="All your email accounts in one inbox on your own machine, shared with your agents over CLI, JSON and MCP. Works with the IMAP accounts you already have.">
+  <meta property="og:title" content="Envelope: one inbox for all your email accounts and your agents">
+  <meta property="og:description" content="Read Gmail, iCloud, Fastmail and your own domain in one app on your Mac or Linux machine. Claude Code, Codex and other agents work from the same accounts, and their drafts wait for you to send them.">
   <meta property="og:image" content="https://u1f4e7.com/og-card.png">
   <!-- Twitter -->
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Envelope — one inbox for you and your agents">
-  <meta name="twitter:description" content="All your email accounts in one inbox on your own machine, shared with your agents over CLI, JSON and MCP. Works with the IMAP accounts you already have.">
+  <meta name="twitter:title" content="Envelope: one inbox for all your email accounts and your agents">
+  <meta name="twitter:description" content="Read Gmail, iCloud, Fastmail and your own domain in one app on your Mac or Linux machine. Claude Code, Codex and other agents work from the same accounts, and their drafts wait for you to send them.">
   <meta name="twitter:image" content="https://u1f4e7.com/og-card.png">
   <link rel="stylesheet" href="styles.css">
   <script defer src="https://umami.tmrtn.com/script.js" data-website-id="536e835e-4ffc-422e-82f3-6d80a3df44eb"></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Envelope",
+    "url": "https://u1f4e7.com/",
+    "applicationCategory": "BusinessApplication",
+    "operatingSystem": "macOS, Linux",
+    "description": "Read Gmail, iCloud, Fastmail and your own domain in one app on your Mac or Linux machine. Claude Code, Codex and other agents work from the same accounts, and their drafts wait for you to send them.",
+    "offers": [
+      { "@type": "Offer", "name": "Personal", "price": "0", "priceCurrency": "USD" },
+      { "@type": "Offer", "name": "Team, one year", "price": "240", "priceCurrency": "USD" },
+      { "@type": "Offer", "name": "Growth, one year", "price": "960", "priceCurrency": "USD" }
+    ]
+  }
+  </script>
 </head>
 <body>
-  <header class="site-header">
+  <header class="site-header" id="site-header">
     <div class="wrap nav">
       <a class="brand" href="#top">✉️ Envelope</a>
-      <nav>
-        <a href="#use-cases">Use cases</a>
-        <a href="#workflows">What it does</a>
-        <a href="#product">Product</a>
-        <a href="#control">Human control</a>
-        <a href="#why-not">Why not hosted</a>
-        <a href="#pricing">Pricing</a>
-        <a class="button button-small button-secondary" href="https://github.com/tymrtn/U1F4E7?utm_source=u1f4e7.com&amp;utm_medium=website&amp;utm_campaign=launch&amp;utm_content=home-nav" data-umami-event="github-nav">Repo</a>
+      <nav id="site-nav" aria-label="Main">
+        <a class="nav-extra" href="#product">Product</a>
+        <a class="nav-extra" href="#control">Agents</a>
+        <a class="nav-extra" href="#mailboxes">Mailboxes</a>
+        <a href="#pricing" data-umami-event="nav-pricing">Pricing</a>
+        <a class="nav-extra" href="https://github.com/tymrtn/U1F4E7?utm_source=u1f4e7.com&amp;utm_medium=website&amp;utm_campaign=launch&amp;utm_content=home-nav" data-umami-event="github-nav">GitHub</a>
+        <a class="button button-small" href="#install" data-umami-event="nav-install">Install</a>
       </nav>
     </div>
   </header>
 
   <main id="top">
-    <section class="hero">
+    <section class="hero" id="hero">
       <div class="wrap hero-grid">
-        <div>
-          <p class="eyebrow">BYO email for people and agents</p>
+        <div class="hero-copy">
+          <p class="eyebrow">Email for people and their agents</p>
           <h1>One inbox for all your accounts, shared with your agents.</h1>
           <p class="lede">
-            Connect the mailboxes you already have, as many as you like, and read them together in one app that runs on your own machine. Your agents use the same accounts through the CLI or MCP, and whatever they draft waits for you.
+            Read Gmail, iCloud, Fastmail and your own domain in one app on your own machine. Claude Code, Codex and your other agents draft from the same accounts, but a new agent can't send anything until you let it.
           </p>
+          <div class="hero-install" id="hero-install">
+            <div class="install-line"><code id="hero-curl">curl -fsSL https://u1f4e7.com/install.sh | bash</code><button type="button" class="copy-button" data-copy-target="hero-curl" data-umami-event="hero-copy-curl" aria-label="Copy command: curl -fsSL https://u1f4e7.com/install.sh | bash">Copy</button></div>
+          </div>
           <div class="cta-row">
-            <a class="button" href="https://github.com/tymrtn/U1F4E7?utm_source=u1f4e7.com&amp;utm_medium=website&amp;utm_campaign=launch&amp;utm_content=home-cta" data-umami-event="github-cta">Get the repo</a>
-            <a class="button button-secondary" href="#pricing">Buy an annual license</a>
+            <a class="button hero-email-link" href="mailto:?subject=Install%20Envelope&amp;body=Open%20this%20on%20your%20Mac%20or%20Linux%20computer%3A%0Ahttps%3A%2F%2Fu1f4e7.com%2F%3Futm_source%3Demail%26utm_medium%3Dself-send%26utm_campaign%3Dlaunch%23install" data-umami-event="hero-email-link">Email yourself the install link</a>
+            <a class="button hero-setup" href="#install" data-umami-event="hero-setup">See the setup steps</a>
+            <a class="button button-secondary" href="#pricing" data-umami-event="hero-pricing">Pricing for teams</a>
           </div>
-          <div class="install" id="install">
-            <p class="install-label">Install on macOS or Linux</p>
-            <div class="install-line"><code id="install-curl">curl -fsSL https://u1f4e7.com/install.sh | bash</code><button type="button" class="copy-button" data-copy-target="install-curl" data-umami-event="install-copy-curl">Copy</button></div>
-            <div class="install-line"><code id="install-brew">brew install tymrtn/u1f4e7/envelope</code><button type="button" class="copy-button" data-copy-target="install-brew" data-umami-event="install-copy-brew">Copy</button></div>
-            <p class="muted install-note">The script checks the release's SHA-256 and installs to ~/.local/bin without sudo.</p>
-          </div>
-          <div class="install" id="agent-install">
-            <p class="install-label">Add it to your agent</p>
-            <div class="install-line"><code id="install-claude">/plugin marketplace add tymrtn/U1F4E7</code><button type="button" class="copy-button" data-copy-target="install-claude" data-umami-event="install-copy-claude">Copy</button></div>
-            <div class="install-line"><code id="install-codex">codex plugin marketplace add tymrtn/U1F4E7</code><button type="button" class="copy-button" data-copy-target="install-codex" data-umami-event="install-copy-codex">Copy</button></div>
-            <p class="muted install-note">Then install <code>envelope@envelope</code>. The plugin adds a setup skill that walks your agent through connecting your accounts; you create the agent token yourself. Cursor: install Envelope from the Cursor Marketplace.</p>
-          </div>
-          <p class="muted" style="margin-top:1rem"><a href="https://github.com/tymrtn/U1F4E7/releases/tag/v1.3.27?utm_source=u1f4e7.com&amp;utm_medium=website&amp;utm_campaign=launch&amp;utm_content=home-release-banner" data-umami-event="release-banner">Current release: Envelope 1.3.27</a>. Since <a href="https://github.com/tymrtn/U1F4E7/releases/tag/v1.3.0?utm_source=u1f4e7.com&amp;utm_medium=website&amp;utm_campaign=launch&amp;utm_content=home-release-banner-rshield" data-umami-event="release-banner-rshield">1.3.0</a>, rShield gives every incoming message a local phishing and malware score from six analyzers.</p>
-          <ul class="hero-points">
-            <li>Every account in one Unified Inbox</li>
-            <li>Search all your accounts at once</li>
-            <li>Bring your own mailbox</li>
-            <li>CLI + JSON + MCP for Claude Code, Codex, OpenHands, Hermes</li>
-            <li>Agent drafts wait for your approval</li>
-          </ul>
+          <p class="muted hero-note">Free for personal use on macOS and Linux.</p>
         </div>
-        <aside class="callout code-panel">
-<pre><code># Repeat for each account you use;
-# the app password prompt is hidden
-envelope accounts add --email you@example.com
-
-# Unified Inbox at localhost:3141
-envelope serve
-
-# Wait for an OTP, hand it to your agent
-CODE=$(envelope code --wait 60)
-
-# MCP server for Claude Code, Cursor, Zed
-envelope mcp --config</code></pre>
-        </aside>
+        <a class="hero-shot" id="hero-shot" href="assets/screenshots/inbox-reader.webp" data-umami-event="hero-shot">
+          <img src="assets/screenshots/inbox-reader.webp" width="2880" height="1800" fetchpriority="high" alt="Envelope's unified inbox: messages from four accounts in one list, each tagged with the address it came to">
+        </a>
       </div>
     </section>
 
-
-    <section id="use-cases" class="section">
+    <section id="use-cases" class="section section-dark">
       <div class="wrap">
-        <p class="eyebrow">Use cases</p>
-        <h2>One runtime. Several buying moments.</h2>
+        <h2>Four ways to use Envelope</h2>
         <div class="cards four-up" style="margin-top:1.5rem">
           <article class="card">
-            <h3>Many accounts, one inbox</h3>
-            <p>Gmail, Fastmail, iCloud and your own domain land in one Unified Inbox, newest first. Search every account at once with Gmail-style operators, and archive or snooze across accounts in one pass. Each account keeps its own server, folders and address.</p>
-            <a href="#product">See the unified inbox →</a>
+            <h3>Read every account together</h3>
+            <p>Your personal, work and side-project mail arrives in one list, newest first. Search all of it at once, then archive or snooze across accounts in one pass.</p>
+            <a href="#product" data-umami-event="job-unified">See the inbox →</a>
           </article>
           <article class="card">
-            <h3>Shared inbox agents</h3>
-            <p>Add an agent to support@, ops@, editor@, or your personal inbox. Same mailbox, same workflows, better coverage.</p>
-            <a href="shared-inbox-agents.html">Read the shared inbox page →</a>
+            <h3>Put an agent on a shared inbox</h3>
+            <p>An agent reads support@ or ops@ and writes the replies. Your team checks each draft and sends it from the address customers already know.</p>
+            <a href="shared-inbox-agents.html" data-umami-event="job-shared">Shared inbox agents →</a>
           </article>
           <article class="card">
-            <h3>Mailgun replacement</h3>
-            <p>Stop paying for a simple SMTP/API layer your own server can run. Keep app email close to the product and under your control.</p>
-            <a href="mailgun-alternative.html">Read the Mailgun alternative page →</a>
+            <h3>Give your coding agent email</h3>
+            <p>Claude Code or Codex waits for a sign-in code, reads a confirmation or picks up a reply, then carries on with its task.</p>
+            <a href="agent-email-infrastructure.html" data-umami-event="job-agent">Email for agents →</a>
           </article>
           <article class="card">
-            <h3>Agent email infrastructure</h3>
-            <p>Claude Code, Codex, Hermes, and OpenHands need mailboxes for OTPs, replies, confirmations, and long-running workflows.</p>
-            <a href="agent-email-infrastructure.html">Read the agent infrastructure page →</a>
+            <h3>Send your app's email</h3>
+            <p>Receipts and notices go out through the mail server you already pay for, so you can drop a separate sending service.</p>
+            <a href="mailgun-alternative.html" data-umami-event="job-mailgun">Replace Mailgun →</a>
           </article>
-        </div>
-        <p id="agent-questions" class="note-card">Agent questions: <a href="agent-2fa-codes.html" data-umami-event="home-q-otp">Can an AI agent safely read 2FA codes from your email?</a> and <a href="approve-agent-emails.html" data-umami-event="home-q-approve">How do I make an AI agent ask before it sends email?</a></p>
-      </div>
-    </section>
-
-    <section id="workflows" class="section section-dark">
-      <div class="wrap">
-        <p class="eyebrow">Named workflows</p>
-        <h2>The things agents actually need from email.</h2>
-        <div class="cards two-up-features">
-
-          <article class="card feature-card">
-            <h3>OTP Relay</h3>
-            <p>Your agent calls <code>envelope code --wait 60</code> and blocks. When the OTP arrives, the CLI returns it. No polling loop, no parser, no race condition against your own inbox.</p>
-          </article>
-
-          <article class="card feature-card">
-            <h3>Reviewable Rules</h3>
-            <p>Agent proposes rules based on what it found in your inbox. You see exactly which messages each rule would touch before anything moves. Confirm, edit, or reject. Rules export to Sieve if your server supports it.</p>
-          </article>
-
-          <article class="card feature-card">
-            <h3>Local dashboard</h3>
-            <p>A mail client and an agent control plane on localhost. Read, search, star, archive, and triage mail, with keyboard shortcuts on the message list (<code>c</code> compose, <code>x</code> select, <code>e</code> archive, <code>s</code> star). The Review page collects drafts waiting for approval, scheduled sends, and failed auth; the Logs page keeps the history of what each agent did. Approve, edit, or discard agent work from one place.</p>
-          </article>
-
-          <article class="card feature-card">
-            <h3>Evidence Bundle</h3>
-            <p>Export a thread as raw RFC822 files with a manifest and checksums. Useful when you need a verifiable record — for legal holds, compliance review, or a paper trail your agent assembled during an investigation.</p>
-          </article>
-
-        </div>
-
-        <div id="product" class="product-gallery">
-          <p class="eyebrow">See it in action</p>
-          <h2>One inbox. Every agent. Full human control.</h2>
-          <p class="lede">Read and triage mail from every account, review agent work, act on several messages at once, and write from whichever address fits, all in one app on your own machine.</p>
-
-          <div class="screenshot-grid">
-            <figure class="product-shot product-shot-wide">
-              <a href="assets/screenshots/inbox-reader.webp">
-                <img src="assets/screenshots/inbox-reader.webp" width="1440" height="900" alt="Envelope unified inbox with four accounts, a color-coded message list, and an invoice open in the reader">
-              </a>
-              <figcaption><strong>Unified inbox + reader.</strong> Every account in one list, each row tagged with the address it came to, and the message open beside it.</figcaption>
-            </figure>
-
-            <figure class="product-shot">
-              <a href="assets/screenshots/compose-drawer.webp">
-                <img src="assets/screenshots/compose-drawer.webp" width="1440" height="900" alt="Envelope compose drawer sending from the Studio inbox address, over the unified inbox">
-              </a>
-              <figcaption><strong>Write from any account.</strong> Pick the From address for each message while the inbox stays in view.</figcaption>
-            </figure>
-
-            <figure class="product-shot product-shot-wide">
-              <a href="assets/screenshots/bulk-actions.webp">
-                <img src="assets/screenshots/bulk-actions.webp" width="1440" height="900" alt="Envelope unified inbox with messages from four different accounts selected and the bulk actions toolbar visible">
-              </a>
-              <figcaption><strong>Bulk triage across accounts.</strong> Select messages from different accounts, then archive, snooze, flag, or move them in one pass.</figcaption>
-            </figure>
-          </div>
         </div>
       </div>
     </section>
 
     <section id="control" class="section">
-      <div class="wrap two-col">
-        <div>
-          <p class="eyebrow">Human control</p>
-          <h2>The agent doesn't send anything you haven't approved.</h2>
-          <p>
-            By default, every draft goes into a review queue. Rule runs preview affected messages before anything moves. The Logs page shows the full history. You can pause, override, or stop any workflow.
-          </p>
-          <p>
-            This isn't a safety flag bolted on at the end. Agent contexts default to <code>draft-only</code> mode. Autonomous send is an option, but you have to opt in explicitly — and every action is logged either way.
-          </p>
+      <div class="wrap">
+        <div class="two-col">
+          <div>
+            <p class="eyebrow">You approve what goes out</p>
+            <h2>Your agent's drafts wait for you to send them.</h2>
+            <p>
+              Every new agent starts out able to write drafts only. Each draft lands in your Drafts, where you can change it, discard it or send it. Once you trust an agent with more, you raise its limit yourself, because an agent can't change its own.
+            </p>
+            <p>
+              The Logs page shows what each agent did and when. <a href="approve-agent-emails.html" data-umami-event="home-q-approve">How to make an agent ask before it sends</a>
+            </p>
+          </div>
+          <div class="card accent-card" id="send-modes">
+            <h3>Four limits you can set per agent</h3>
+            <ul class="checklist">
+              <li><strong>draft-only</strong>: it can only write drafts, which is where every agent starts</li>
+              <li><strong>confirm-send</strong>: it asks to send, and the draft waits for you</li>
+              <li><strong>allowlisted-send</strong>: it sends by itself to people you list</li>
+              <li><strong>autonomous-send</strong>: it sends by itself to anyone</li>
+            </ul>
+          </div>
         </div>
-        <div class="card accent-card">
-          <h3>Send modes</h3>
-          <ul class="checklist">
-            <li><strong>draft-only</strong> — agent composes, you send (default)</li>
-            <li><strong>confirm-send</strong> — agent sends after you approve</li>
-            <li><strong>allowlisted-send</strong> — autonomous send to approved recipients</li>
-            <li><strong>autonomous-send</strong> — explicit opt-in, everything logged</li>
-          </ul>
-          <p class="muted" style="font-size:0.9rem;margin-top:0.75rem">Every send decision produces a policy audit event. No secrets in the logs.</p>
+        <figure class="product-shot control-shot" id="draft-review-shot">
+          <a href="assets/screenshots/draft-review.webp">
+            <img src="assets/screenshots/draft-review.webp" width="2880" height="1800" loading="lazy" alt="An agent's reply to a bakery's logo inquiry, open in Envelope with buttons to discard it, save changes or send it">
+          </a>
+          <figcaption><strong>A reply an agent wrote, waiting for you.</strong> You can edit it, discard it or send it from this page.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="product" class="section section-dark">
+      <div class="wrap">
+        <h2>What you get in the app</h2>
+        <div class="cards three-up feature-cards" style="margin-top:1.5rem">
+          <article class="card feature-card">
+            <h3>Phishing checks on your machine</h3>
+            <p>rShield scores messages for phishing and malware with six local checks. A dangerous one opens with a warning and its attachments blocked.</p>
+          </article>
+          <article class="card feature-card">
+            <h3>Sign-in codes for agents</h3>
+            <p><code>envelope code</code> waits for the code and hands it to your agent once your mail provider has confirmed who sent it. <a href="agent-2fa-codes.html" data-umami-event="home-q-otp">How that check works</a></p>
+          </article>
+          <article class="card feature-card">
+            <h3>Rules you can preview</h3>
+            <p>File newsletters, flag VIPs or call a webhook. You see which messages your rules would touch before you run them.</p>
+          </article>
+          <article class="card feature-card">
+            <h3>Search across accounts</h3>
+            <p>Use the operators you know from Gmail, such as <code>from:</code> and <code>subject:</code>, on all your mailboxes at once.</p>
+          </article>
+          <article class="card feature-card">
+            <h3>Snooze, schedule and shortcuts</h3>
+            <p>Push a message to Monday, queue a send for business hours, and triage from your keyboard.</p>
+          </article>
+          <article class="card feature-card">
+            <h3>Evidence exports</h3>
+            <p>Save messages as original .eml files with checksums when a lawyer, auditor or client needs the record.</p>
+          </article>
+        </div>
+        <div class="screenshot-grid" id="product-gallery">
+          <figure class="product-shot">
+            <a href="assets/screenshots/compose-drawer.webp">
+              <img src="assets/screenshots/compose-drawer.webp" width="2880" height="1800" loading="lazy" alt="Envelope's compose drawer sending from the Studio inbox address, over the unified inbox">
+            </a>
+            <figcaption><strong>Write from any account.</strong> Pick the From address for each message while your inbox stays in view.</figcaption>
+          </figure>
+          <figure class="product-shot">
+            <a href="assets/screenshots/bulk-actions.webp">
+              <img src="assets/screenshots/bulk-actions.webp" width="2880" height="1800" loading="lazy" alt="Envelope's unified inbox with messages from four accounts selected and the bulk actions toolbar showing">
+            </a>
+            <figcaption><strong>Clear several accounts at once.</strong> Select messages from different accounts, then archive, snooze, flag or move them together.</figcaption>
+          </figure>
         </div>
       </div>
     </section>
 
-    <section class="section section-dark">
+    <section id="install" class="section">
       <div class="wrap">
-        <p class="eyebrow">Works with your existing stack</p>
-        <h2>Any harness. Most IMAP mailboxes.</h2>
-        <p class="lede" style="margin-bottom:1.5rem">If it can run a CLI command or speak MCP, it works with Envelope. Mailboxes that sign in with a password or app password work today, including Gmail, Fastmail, iCloud Mail, and Migadu; Outlook.com and Microsoft 365 need OAuth sign-in, which Envelope does not support yet. The same JSON surface works from a shell script, a Hermes pipeline, a Claude Code tool call, or a Codex exec loop.</p>
-        <div class="cards six-up">
-          <article class="card"><h3>Claude Code</h3><p>Drop in via MCP. Full inbox access as a tool call.</p></article>
-          <article class="card"><h3>OpenAI Codex</h3><p>CLI + JSON surface for terminal-native autonomous loops.</p></article>
-          <article class="card"><h3>Hermes</h3><p>First-class skill for Hermes profiles and multi-agent pipelines.</p></article>
-          <article class="card"><h3>OCPlatform</h3><p>OTP handling, watch events, and thread-aware follow-up.</p></article>
-          <article class="card"><h3>OpenHands</h3><p>Long-running loops that wait on email before continuing.</p></article>
-          <article class="card"><h3>Tailscale</h3><p>Secure, identity-aware dashboard access across devices with Tailscale Serve.</p></article>
+        <p class="eyebrow">Setup</p>
+        <h2>Install Envelope and add your accounts</h2>
+        <p class="phone-only" id="install-phone"><a class="button hero-email-link full" href="mailto:?subject=Install%20Envelope&amp;body=Open%20this%20on%20your%20Mac%20or%20Linux%20computer%3A%0Ahttps%3A%2F%2Fu1f4e7.com%2F%3Futm_source%3Demail%26utm_medium%3Dself-send%26utm_campaign%3Dlaunch%23install" data-umami-event="install-email-link">Email yourself the install link</a></p>
+        <ol class="steps" id="install-steps">
+          <li class="step" id="step-install">
+            <h3>Install it on macOS or Linux</h3>
+            <div class="install-line"><code id="install-curl">curl -fsSL https://u1f4e7.com/install.sh | bash</code><button type="button" class="copy-button" data-copy-target="install-curl" data-umami-event="install-copy-curl" aria-label="Copy command: curl -fsSL https://u1f4e7.com/install.sh | bash">Copy</button></div>
+            <div class="install-line"><code id="install-brew">brew install tymrtn/u1f4e7/envelope</code><button type="button" class="copy-button" data-copy-target="install-brew" data-umami-event="install-copy-brew" aria-label="Copy command: brew install tymrtn/u1f4e7/envelope">Copy</button></div>
+            <p class="muted install-note">Use either one. The script checks the release's SHA-256 and installs to ~/.local/bin without sudo. <a href="https://github.com/tymrtn/U1F4E7/releases/tag/v1.3.27?utm_source=u1f4e7.com&amp;utm_medium=website&amp;utm_campaign=launch&amp;utm_content=home-release-banner" data-umami-event="release-banner">Current release: Envelope 1.3.27</a></p>
+          </li>
+          <li class="step" id="step-accounts">
+            <h3>Add each email account</h3>
+            <div class="install-line"><code id="install-account">envelope accounts add --email you@example.com</code><button type="button" class="copy-button" data-copy-target="install-account" data-umami-event="install-copy-account" aria-label="Copy command: envelope accounts add --email you@example.com">Copy</button></div>
+            <p class="muted install-note">Envelope finds your mail servers from the address, then asks for your password without showing it. <a href="#mailboxes">Gmail, iCloud and Fastmail need an app password</a>.</p>
+          </li>
+          <li class="step" id="step-inbox">
+            <h3>Open your inbox</h3>
+            <div class="install-line"><code id="install-serve">envelope serve</code><button type="button" class="copy-button" data-copy-target="install-serve" data-umami-event="install-copy-serve" aria-label="Copy command: envelope serve">Copy</button></div>
+            <p class="muted install-note">All your accounts are at http://localhost:3141.</p>
+          </li>
+          <li class="step" id="step-agent">
+            <h3>Connect your agent, if you use one</h3>
+            <div class="install-line"><code id="install-agent">envelope agent create claude-code</code><button type="button" class="copy-button" data-copy-target="install-agent" data-umami-event="install-copy-agent" aria-label="Copy command: envelope agent create claude-code">Copy</button></div>
+            <p class="muted install-note">This prints the agent's own token once. Use it in whichever client you run:</p>
+            <div class="client-grid" id="agent-install">
+              <div class="client">
+                <h4>Claude Code</h4>
+                <div class="install-line"><code id="install-claude">/plugin marketplace add tymrtn/U1F4E7</code><button type="button" class="copy-button" data-copy-target="install-claude" data-umami-event="install-copy-claude" aria-label="Copy command: /plugin marketplace add tymrtn/U1F4E7">Copy</button></div>
+                <div class="install-line"><code id="install-claude-plugin">/plugin install envelope@envelope</code><button type="button" class="copy-button" data-copy-target="install-claude-plugin" data-umami-event="install-copy-claude-plugin" aria-label="Copy command: /plugin install envelope@envelope">Copy</button></div>
+                <p class="muted install-note">Claude Code asks for the token while it installs.</p>
+              </div>
+              <div class="client">
+                <h4>Codex</h4>
+                <div class="install-line"><code id="install-codex">codex plugin marketplace add tymrtn/U1F4E7</code><button type="button" class="copy-button" data-copy-target="install-codex" data-umami-event="install-copy-codex" aria-label="Copy command: codex plugin marketplace add tymrtn/U1F4E7">Copy</button></div>
+                <div class="install-line"><code id="install-codex-plugin">codex plugin add envelope@envelope</code><button type="button" class="copy-button" data-copy-target="install-codex-plugin" data-umami-event="install-copy-codex-plugin" aria-label="Copy command: codex plugin add envelope@envelope">Copy</button></div>
+                <p class="muted install-note">Codex reads the token from <code>ENVELOPE_AGENT_TOKEN</code> in your shell profile.</p>
+              </div>
+              <div class="client">
+                <h4>Cursor, Zed and other MCP clients</h4>
+                <div class="install-line"><code id="install-mcp">envelope mcp --config</code><button type="button" class="copy-button" data-copy-target="install-mcp" data-umami-event="install-copy-mcp" aria-label="Copy command: envelope mcp --config">Copy</button></div>
+                <p class="muted install-note">Paste the config it prints into your client and add the token. Hermes, OpenClaw, OpenHands and shell scripts can call the same commands with <code>--json</code>.</p>
+              </div>
+            </div>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section id="mailboxes" class="section section-dark">
+      <div class="wrap">
+        <h2>Mailboxes that work with Envelope</h2>
+        <p class="lede">You keep your addresses, your mail stays with your provider, and your DNS doesn't change.</p>
+        <div class="table-wrap">
+          <table class="mailbox-table" id="mailbox-table">
+            <thead><tr><th scope="col">Your mailbox</th><th scope="col">How you sign in</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Gmail and Google Workspace</th><td><a href="https://support.google.com/accounts/answer/185833">App password</a>, available once 2-Step Verification is on</td></tr>
+              <tr><th scope="row">iCloud Mail</th><td><a href="https://support.apple.com/en-us/102654">App-specific password</a></td></tr>
+              <tr><th scope="row">Fastmail</th><td><a href="https://www.fastmail.help/hc/en-us/articles/360058752854">App password</a></td></tr>
+              <tr><th scope="row">Migadu, Dovecot and most other IMAP hosts</th><td>Your mailbox password</td></tr>
+              <tr><th scope="row">Proton Mail</th><td><a href="https://proton.me/mail/bridge">Proton Mail Bridge</a>, included in paid Proton plans</td></tr>
+              <tr><th scope="row">Outlook.com and Microsoft 365</th><td>Planned. <a href="mailto:ty@tmrtn.com?subject=Tell%20me%20when%20Envelope%20supports%20Outlook&amp;body=My%20mailbox%20is%20on%20(Outlook.com%20or%20Microsoft%20365)%3A%20%0AHow%20many%20mailboxes%3A%20" data-umami-event="outlook-interest">Ask for an email when it works</a></td></tr>
+            </tbody>
+          </table>
         </div>
       </div>
     </section>
 
     <section id="why-not" class="section">
       <div class="wrap">
-        <p class="eyebrow">Why not the alternatives?</p>
-        <h2>Hosted services ask you to change. Envelope doesn't.</h2>
+        <h2>Keep the address your contacts already write to</h2>
         <div class="cards three-up" style="margin-top:1.5rem">
           <div class="card">
-            <h3>Robotomail, Cloudflare Agentic Inbox, and similar</h3>
-            <p>These provision a <em>new</em> mailbox on their infrastructure. New address. DNS changes. Your mail in someone else's system. If your agent needs to operate on the inbox your contacts already use, you're at the wrong starting point.</p>
-            <p>Envelope connects to the mailbox you already have. Nothing migrates.</p>
+            <h3>Compared with hosted agent inboxes</h3>
+            <p>Robotomail and Cloudflare Agentic Inbox give your agent a new mailbox on their infrastructure. Envelope connects it to the one you have, with its history, its folders and the people who already write to it.</p>
           </div>
           <div class="card">
-            <h3>Mailgun, SendGrid, Postmark, Resend</h3>
-            <p>If all you need is authenticated SMTP and a small API for product email, paying a third-party relay can be pure duplicate infrastructure. Envelope gives your own server a simple mail runtime without surrendering the mailbox or adding another vendor bill.</p>
-            <p>For huge marketing sends, use a bulk sender. For ordinary app email and agent workflows, BYO email is saner.</p>
+            <h3>Compared with sending services</h3>
+            <p>Mailgun, SendGrid, Postmark and Resend charge for the mail your app sends. Envelope sends ordinary app email through your own server at no cost per message. For a large marketing list, use a bulk sender.</p>
           </div>
           <div class="card">
-            <h3>Himalaya and other IMAP CLIs</h3>
-            <p>Solid tools built for humans reading their own mail. Envelope is built for the case where an agent is the primary consumer: IMAP IDLE watch, OTP extraction, JSON everywhere, reviewable rules, and a control plane for the human sharing the inbox with the agent.</p>
+            <h3>Compared with Himalaya and other mail CLIs</h3>
+            <p>Himalaya is a good terminal client for one person's mail. Envelope adds a unified inbox in your browser, separate limits for each agent, sign-in code handling and a log of what every agent did.</p>
           </div>
         </div>
       </div>
@@ -248,76 +279,117 @@ envelope mcp --config</code></pre>
       <div class="wrap">
         <div class="section-head">
           <div>
-            <p class="eyebrow">Annual licensing</p>
-            <h2>Personal use is free. Commercial rollout is a flat annual license.</h2>
+            <p class="eyebrow">Pricing</p>
+            <h2>Free for personal use, and from $240 a year for your company</h2>
           </div>
-          <p class="muted maxw">Annual bands sized by mailbox users on your domain. No per-message metering, no seat trickery. Every paid band also lifts the free tier's two-agent cap.</p>
+          <p class="muted maxw">One price covers your whole team. You never pay per message or per agent.</p>
         </div>
 
         <div class="cards pricing-grid">
-          <article class="card pricing-card pricing-free">
+          <article class="card pricing-card pricing-free" id="plan-personal">
             <p class="plan-label">Personal</p>
             <h3>Free</h3>
-            <p class="price-note">For individuals running their own mailbox</p>
+            <p class="price-note">Personal, non-commercial use on your own mailboxes</p>
             <ul class="checklist">
-              <li>Personal, non-commercial use on your own mailboxes</li>
-              <li>Full CLI, dashboard, and MCP surface</li>
-              <li>Up to 2 active agent identities (a third asks for a license key)</li>
-              <li>Community support via GitHub issues</li>
+              <li>The full app, command line and MCP server</li>
+              <li>As many email accounts as you like</li>
+              <li>Two agents</li>
+              <li>Help through GitHub issues</li>
             </ul>
-            <a class="button button-secondary full" href="https://github.com/tymrtn/U1F4E7?utm_source=u1f4e7.com&amp;utm_medium=website&amp;utm_campaign=launch&amp;utm_content=home-cta" data-umami-event="github-cta">Get the repo</a>
+            <a class="button button-secondary full" href="#install" data-umami-event="install-pricing">Install Envelope</a>
           </article>
 
-          <article class="card pricing-card">
+          <article class="card pricing-card pricing-featured" id="plan-team">
             <p class="plan-label">Team</p>
             <h3>$240 <span>/year</span></h3>
-            <p class="price-note">Up to 10 mailbox users on one domain</p>
+            <p class="price-note">Up to 10 mailboxes on one domain, as little as $2 a month each</p>
             <ul class="checklist">
-              <li>Commercial use license for one organization</li>
-              <li>Up to 10 mailbox users across one primary domain</li>
-              <li>Unlimited agent identities</li>
-              <li>Email support, best-effort next-business-day response</li>
-              <li>Annual renewal, invoiced</li>
+              <li>Everything in Personal</li>
+              <li>Unlimited agents</li>
+              <li>Commercial license for your organization</li>
+              <li>Email support, usually by the next business day</li>
             </ul>
-            <a class="button full" href="mailto:ty@tmrtn.com?subject=Envelope%20Team%20license%20request&amp;body=Domain%3A%20%0AMailbox%20users%3A%20%0ABilling%20contact%3A%20%0ANotes%3A%20" data-umami-event="license-team-pricing">Request annual license</a>
+            <a class="button full" href="mailto:ty@tmrtn.com?subject=Envelope%20Team%20license&amp;body=Company%3A%20%0ADomain%3A%20%0AHow%20many%20mailboxes%3A%20%0AName%20and%20address%20for%20the%20invoice%3A%20" data-umami-event="license-team-pricing">Get a Team license</a>
           </article>
 
-          <article class="card pricing-card">
+          <article class="card pricing-card" id="plan-growth">
             <p class="plan-label">Growth</p>
             <h3>$960 <span>/year</span></h3>
-            <p class="price-note">Up to 25 mailbox users, one domain</p>
+            <p class="price-note">Up to 25 mailboxes on one domain</p>
             <ul class="checklist">
-              <li>Commercial use license for one organization</li>
-              <li>Up to 25 mailbox users across one primary domain</li>
-              <li>Unlimited agent identities</li>
-              <li>Priority email support, next-business-day response target</li>
-              <li>Annual renewal, invoiced</li>
+              <li>Everything in Team</li>
+              <li>Priority email support, with a next-business-day target</li>
             </ul>
-            <a class="button full" href="mailto:ty@tmrtn.com?subject=Envelope%20Growth%20license%20request&amp;body=Domain%3A%20%0AMailbox%20users%3A%20%0ABilling%20contact%3A%20%0ANotes%3A%20" data-umami-event="license-growth-pricing">Request annual license</a>
+            <a class="button full" href="mailto:ty@tmrtn.com?subject=Envelope%20Growth%20license&amp;body=Company%3A%20%0ADomain%3A%20%0AHow%20many%20mailboxes%3A%20%0AName%20and%20address%20for%20the%20invoice%3A%20" data-umami-event="license-growth-pricing">Get a Growth license</a>
           </article>
 
-          <article class="card pricing-card">
+          <article class="card pricing-card" id="plan-enterprise">
             <p class="plan-label">Enterprise</p>
-            <h3>Contact us</h3>
-            <p class="price-note">26+ users, multi-domain, or embedded/OEM</p>
+            <h3>Let's talk</h3>
+            <p class="price-note">26 or more mailboxes, several domains, or Envelope inside your product</p>
             <ul class="checklist">
-              <li>Multi-domain or large-team deployments</li>
-              <li>Embedded/OEM and reseller terms available</li>
-              <li>Custom support agreement and security review</li>
+              <li>Terms for OEM, embedding and resale</li>
+              <li>Security review</li>
+              <li>Your own support agreement</li>
             </ul>
-            <a class="button full button-secondary" href="mailto:ty@tmrtn.com?subject=Envelope%20Enterprise%20licensing&amp;body=Company%3A%20%0ADomains%3A%20%0AApprox%20mailbox%20users%3A%20%0AUse%20case%3A%20" data-umami-event="license-enterprise-pricing">Talk to sales</a>
+            <a class="button full button-secondary" href="mailto:ty@tmrtn.com?subject=Envelope%20Enterprise%20licensing&amp;body=Company%3A%20%0ADomains%3A%20%0AApprox%20mailboxes%3A%20%0AUse%20case%3A%20" data-umami-event="license-enterprise-pricing">Email us</a>
           </article>
         </div>
 
-        <p class="pricing-footnote muted">Licenses are billed annually. Quotes and invoices on request; payment by card or bank transfer. Email ty@tmrtn.com for anything not covered above.</p>
+        <div class="pricing-how" id="pricing-how">
+          <p>The license buttons open an email with the details we need. We reply with an invoice you can pay by card or bank transfer, then send a license key that lasts a year.</p>
+          <p class="pricing-address">If no email opens, write to <span id="license-email">ty@tmrtn.com</span> <button type="button" class="copy-button" data-copy-target="license-email" data-umami-event="license-copy-email" aria-label="Copy the licensing email address">Copy</button></p>
+        </div>
+      </div>
+    </section>
+
+    <section id="faq" class="section">
+      <div class="wrap faq-wrap">
+        <h2>Questions before you install</h2>
+        <details class="faq-item" id="faq-storage">
+          <summary data-umami-event="faq-storage">Where does my mail go?</summary>
+          <p>It stays with your mail provider. Envelope keeps an index of headers and short snippets on your computer, along with your drafts, and encrypts your passwords there. We run no server that your mail passes through, and the app sends no usage statistics. The <a href="privacy.html" data-umami-event="privacy-faq">privacy page</a> lists every connection it can make.</p>
+        </details>
+        <details class="faq-item" id="faq-agent">
+          <summary data-umami-event="faq-agent">Can an agent send email without asking me?</summary>
+          <p>Only if you raise its limit. Connect each agent over MCP with its own token, because a program that has your whole terminal can act as you. The <a href="approve-agent-emails.html" data-umami-event="faq-q-approve">approval guide</a> covers the setup.</p>
+        </details>
+        <details class="faq-item" id="faq-provider">
+          <summary data-umami-event="faq-provider">Does my AI provider see my mail?</summary>
+          <p>It sees the messages your agent opens, as it would with any tool your agent uses. Envelope calls no AI service itself, so if you never connect an agent, no AI provider sees your mail.</p>
+        </details>
+        <details class="faq-item" id="faq-devices">
+          <summary data-umami-event="faq-devices">Can I use it on Windows or my phone?</summary>
+          <p>Envelope installs on macOS and Linux. To read from your phone, open the dashboard in its browser through Tailscale Serve; the <a href="https://github.com/tymrtn/U1F4E7?utm_source=u1f4e7.com&amp;utm_medium=website&amp;utm_campaign=launch&amp;utm_content=home-faq-tailscale#dashboard" data-umami-event="github-faq-tailscale">README has the two commands</a>.</p>
+        </details>
+        <details class="faq-item" id="faq-source">
+          <summary data-umami-event="faq-source">Can I read the source code?</summary>
+          <p>Yes, all of it is <a href="https://github.com/tymrtn/U1F4E7?utm_source=u1f4e7.com&amp;utm_medium=website&amp;utm_campaign=launch&amp;utm_content=home-faq-source" data-umami-event="github-faq-source">on GitHub</a> under the FSL-1.1-ALv2 license. Each release becomes Apache 2.0 two years after it ships.</p>
+        </details>
+      </div>
+    </section>
+
+    <section id="get-started" class="section section-dark">
+      <div class="wrap get-started">
+        <h2>Put your accounts in one inbox today</h2>
+        <div class="hero-install">
+          <div class="install-line"><code id="final-curl">curl -fsSL https://u1f4e7.com/install.sh | bash</code><button type="button" class="copy-button" data-copy-target="final-curl" data-umami-event="final-copy-curl" aria-label="Copy command: curl -fsSL https://u1f4e7.com/install.sh | bash">Copy</button></div>
+        </div>
+        <div class="cta-row">
+          <a class="button hero-email-link" href="mailto:?subject=Install%20Envelope&amp;body=Open%20this%20on%20your%20Mac%20or%20Linux%20computer%3A%0Ahttps%3A%2F%2Fu1f4e7.com%2F%3Futm_source%3Demail%26utm_medium%3Dself-send%26utm_campaign%3Dlaunch%23install" data-umami-event="final-email-link">Email yourself the install link</a>
+          <a class="button hero-setup" href="#install" data-umami-event="final-setup">See the setup steps</a>
+          <a class="button button-secondary" href="mailto:ty@tmrtn.com?subject=Envelope%20Team%20license&amp;body=Company%3A%20%0ADomain%3A%20%0AHow%20many%20mailboxes%3A%20%0AName%20and%20address%20for%20the%20invoice%3A%20" data-umami-event="license-team-final">Get a Team license</a>
+        </div>
       </div>
     </section>
   </main>
 
-  <footer class="site-footer">
+  <footer class="site-footer" id="site-footer">
     <div class="wrap footer-row">
-      <p>Envelope — one inbox for you and your agents.</p>
+      <p>Envelope, one inbox for you and your agents.</p>
       <div class="footer-links">
+        <a href="agent-2fa-codes.html">Agents and 2FA codes</a>
+        <a href="approve-agent-emails.html">Approving agent email</a>
         <a href="https://github.com/tymrtn/U1F4E7?utm_source=u1f4e7.com&amp;utm_medium=website&amp;utm_campaign=launch&amp;utm_content=home-footer" data-umami-event="github-footer">GitHub</a>
         <a href="mailto:ty@tmrtn.com?subject=Envelope%20licensing" data-umami-event="license-licensing-footer">Licensing</a>
         <a href="privacy.html" data-umami-event="privacy-footer">Privacy</a>

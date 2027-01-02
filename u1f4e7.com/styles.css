@@ -31,7 +31,7 @@ a:hover { text-decoration: underline; }
 .hero-grid, .two-col { grid-template-columns: 1.6fr 1fr; }
 .eyebrow { text-transform: uppercase; letter-spacing: 0.12em; color: var(--accent-2); font-size: 0.82rem; }
 h1, h2, h3 { line-height: 1.12; margin: 0 0 0.75rem; }
-h1 { font-size: clamp(2.5rem, 5vw, 4.8rem); max-width: 12ch; }
+h1 { font-size: clamp(2.3rem, 4.3vw, 3.6rem); max-width: 16ch; }
 h2 { font-size: clamp(1.7rem, 3vw, 2.5rem); }
 .lede { font-size: 1.15rem; color: var(--muted); max-width: 68ch; }
 .button {
@@ -104,7 +104,6 @@ h2 { font-size: clamp(1.7rem, 3vw, 2.5rem); }
   .hero-grid, .two-col, .section-head, .footer-row, .three-up { grid-template-columns: 1fr; display: grid; }
   .screenshot-grid { grid-template-columns: 1fr; }
   .product-shot-wide { grid-column: auto; }
-  .nav { align-items: flex-start; flex-direction: column; }
 }
 @media (max-width: 640px) {
   .four-up, .five-up, .six-up, .pricing-grid { grid-template-columns: 1fr; }
@@ -119,15 +118,72 @@ h2 { font-size: clamp(1.7rem, 3vw, 2.5rem); }
 .copy-button { flex: none; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--text); padding: 0.3rem 0.8rem; font: inherit; font-size: 0.85rem; cursor: pointer; }
 .copy-button:hover { border-color: var(--accent); }
 .install-note { margin: 0.25rem 0 0; font-size: 0.88rem; }
-/* On phones the install commands fell below the fold; lift them above the CTA
-   buttons and trim the hero's top padding. Desktop order is unchanged. */
+/* The first screen: copy on the left, the inbox screenshot running off the
+   right edge so the account list stays readable. */
+.nav nav a { white-space: nowrap; }
+.nav .button:not(.button-secondary) { color: #07101f; }
+section[id] { scroll-margin-top: 5rem; }
+.hero { overflow: hidden; }
+.hero-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 2.5rem; align-items: center; }
+.hero-shot { display: block; width: calc(100% + max(0px, (100vw - var(--max)) / 2)); height: 31rem; overflow: hidden; border: 1px solid var(--line); border-right: 0; border-radius: 16px 0 0 16px; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.45); background: #f7f6f2; }
+.hero-shot img { display: block; width: auto; max-width: none; height: 100%; }
+.hero-install { max-width: 36rem; margin-top: 1.5rem; }
+.hero .cta-row { margin: 1rem 0; }
+.hero-note { margin: 0; font-size: 0.95rem; }
+.hero-email-link, .phone-only { display: none; }
+.control-shot { margin-top: 2rem; }
+.hero-figure { margin: 0; }
+.get-started .lede { max-width: 44rem; }
+.card code, .mailbox-table code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9em; color: var(--good); }
+.feature-cards { margin-bottom: 2rem; }
+.two-up { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.feature-card code, .install-note code, .checklist code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9em; color: var(--good); }
+.steps { list-style: none; counter-reset: step; margin: 1.5rem 0 0; padding: 0; }
+.step { counter-increment: step; position: relative; padding: 0 0 2rem 3.25rem; }
+.step::before { content: counter(step); position: absolute; left: 0; top: -0.3rem; width: 2.1rem; height: 2.1rem; display: grid; place-items: center; border: 1px solid var(--accent); border-radius: 50%; font-weight: 700; color: var(--accent-2); }
+.step:not(:last-child)::after { content: ""; position: absolute; left: 1.05rem; top: 2.3rem; bottom: 0.6rem; width: 1px; background: var(--line); }
+.step > .install-line { max-width: 40rem; }
+.step > .install-note { max-width: 62ch; }
+.client-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin-top: 1rem; }
+.client { min-width: 0; }
+.client .install-line code { white-space: normal; overflow-wrap: anywhere; }
+.client h4 { margin: 0 0 0.5rem; font-size: 1rem; }
+.table-wrap { overflow-x: auto; }
+.mailbox-table { width: 100%; max-width: 54rem; border-collapse: collapse; }
+.mailbox-table th, .mailbox-table td { padding: 0.8rem 1rem 0.8rem 0; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
+.mailbox-table thead th { font-size: 0.85rem; color: var(--muted); font-weight: 600; }
+.mailbox-table tbody th { font-weight: 600; }
+.mailbox-table td { color: var(--muted); }
+.pricing-featured { border-color: var(--accent); }
+.pricing-how { margin-top: 1.5rem; max-width: 46rem; color: var(--muted); }
+.pricing-how p { margin: 0 0 0.75rem; }
+.pricing-address span { color: var(--text); margin-right: 0.4rem; }
+.faq-item { max-width: 52rem; }
+.faq-item { border-bottom: 1px solid var(--line); }
+.faq-item summary { padding: 1rem 0; font-weight: 600; cursor: pointer; }
+.faq-item p { margin: 0 0 1.25rem; color: var(--muted); max-width: 68ch; }
+.faq-item a, .step a, .mailbox-table a { text-decoration: underline; text-underline-offset: 0.2em; }
+a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 3px; }
+@media (max-width: 900px) {
+  .two-up { grid-template-columns: minmax(0, 1fr); }
+  .hero-grid { grid-template-columns: minmax(0, 1fr); }
+  .hero-shot { width: calc(100% + 1rem); height: 22rem; }
+  .client-grid { grid-template-columns: minmax(0, 1fr); }
+  .nav { align-items: center; flex-direction: row; }
+  .nav-extra { display: none; }
+  .footer-links { flex-wrap: wrap; }
+}
+/* A phone can't run the installer, so it offers to send the link to a computer. */
 @media (max-width: 640px) {
-  .hero { padding-top: 1.5rem; }
-  .hero-grid > div:first-child { display: flex; flex-direction: column; }
-  .hero-grid > div:first-child > * { order: 2; }
-  .hero-grid > div:first-child > .eyebrow,
-  .hero-grid > div:first-child > h1,
-  .hero-grid > div:first-child > .lede,
-  .hero-grid > div:first-child > .install { order: 1; }
-  .hero-grid > div:first-child > .install { margin-top: 0.5rem; }
+  .hero { padding-top: 1.75rem; }
+  .hero-install { display: none; }
+  .hero-email-link { display: inline-flex; }
+  .phone-only { display: block; }
+  .hero-setup { display: none; }
+  .cta-row .button { width: 100%; }
+  .step { padding-left: 2.75rem; }
+  .install-line code { white-space: normal; overflow-wrap: anywhere; }
+  .mailbox-table thead { display: none; }
+  .mailbox-table tr { display: block; padding: 0.8rem 0; border-bottom: 1px solid var(--line); }
+  .mailbox-table th, .mailbox-table td { display: block; padding: 0; border: 0; }
 }
