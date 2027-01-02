@@ -193,7 +193,7 @@ pub async fn build_threads(
 
     // Scan INBOX
     let inbox_indexed = scan_folder_for_threads(
-        &mut client,
+        client.session_mut(),
         db,
         account_id,
         account_email,
@@ -209,7 +209,7 @@ pub async fn build_threads(
     // Scan Sent folder
     if let Some(ref sent) = sent_folder {
         let sent_indexed = scan_folder_for_threads(
-            &mut client,
+            client.session_mut(),
             db,
             account_id,
             account_email,
@@ -247,20 +247,22 @@ pub async fn build_threads(
 /// Scan a single folder for threading data. `folder_is_sent` marks the
 /// account's detected Sent mailbox, the only folder whose messages can be the
 /// account's own outbound mail.
-async fn scan_folder_for_threads(
-    client: &mut imap::ImapClient,
+async fn scan_folder_for_threads<T>(
+    session: &mut async_imap::Session<T>,
     db: &Database,
     account_id: &str,
     account_email: &str,
     folder: &str,
     folder_is_sent: bool,
     max_messages: u32,
-) -> Result<FolderScanResult, ImapError> {
+) -> Result<FolderScanResult, ImapError>
+where
+    T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + std::fmt::Debug + Send,
+{
     info!("scanning folder {folder} for threads (max {max_messages})");
 
     // Select the folder
-    let mailbox = client
-        .session_mut()
+    let mailbox = session
         .select(folder)
         .await
         .map_err(|e| ImapError::Protocol(format!("SELECT {folder}: {e}")))?;
@@ -317,8 +319,7 @@ async fn scan_folder_for_threads(
     // Message-ID, In-Reply-To, References, plus body for snippet extraction
     let fetch_items = if last_uid.is_some() {
         // UID-based fetch for incremental
-        let messages = client
-            .session_mut()
+        let messages = session
             .uid_fetch(&fetch_query, "(UID FLAGS BODY.PEEK[])")
             .await
             .map_err(|e| ImapError::Protocol(format!("UID FETCH {fetch_query}: {e}")))?;
@@ -333,8 +334,7 @@ async fn scan_folder_for_threads(
         .await?
     } else {
         // Sequence-number-based fetch for initial scan
-        let messages = client
-            .session_mut()
+        let messages = session
             .fetch(&fetch_query, "(UID FLAGS BODY.PEEK[])")
             .await
             .map_err(|e| ImapError::Protocol(format!("FETCH {fetch_query}: {e}")))?;
@@ -348,6 +348,19 @@ async fn scan_folder_for_threads(
         )
         .await?
     };
+
+    // The messages before the failure are indexed, and re-indexing them is
+    // an upsert. The watermark must not move: FETCH results can arrive in any
+    // UID order, so the highest UID seen says nothing about the UIDs below it
+    // that never arrived. The retry asks for everything above the old one.
+    // The UIDVALIDITY reconcile above already ran and stands: it records the
+    // server's numbering before the fetch, not progress through it.
+    if fetch_items.fetch_errors > 0 {
+        return Err(ImapError::Protocol(format!(
+            "FETCH {folder} failed after {} message(s) indexed; the rest of {folder} was not read",
+            fetch_items.messages_indexed
+        )));
+    }
 
     // Update the last-synced UID to the highest UID we saw
     if fetch_items.max_uid > 0 {
@@ -525,9 +538,12 @@ where
 
                 result.messages_indexed += 1;
             }
+            // async-imap does not end the stream after a transport or decode
+            // error; every later poll yields it again.
             Err(e) => {
                 warn!("fetch error in {folder}: {e}");
-                continue;
+                result.fetch_errors += 1;
+                break;
             }
         }
     }
@@ -637,6 +653,9 @@ struct FolderScanResult {
     threads_created: u32,
     threads_updated: u32,
     max_uid: u32,
+    /// 1 when the FETCH stream failed and was abandoned: the messages after
+    /// the failure were NOT seen.
+    fetch_errors: u32,
 }
 
 /// Result of a full thread build operation.
@@ -942,5 +961,135 @@ mod tests {
             classify_folder_type("INBOX.Drafts"),
             Some("drafts".to_string())
         );
+    }
+
+    /// A Sent FETCH whose server dropped the connection mid-response filled a
+    /// disk: async-imap does not end its stream after a transport error, it
+    /// yields the same error on every poll, and the loop logged and polled
+    /// again forever. The message that arrived before the drop is still
+    /// indexed; the scan then stops and reports the failure.
+    #[tokio::test]
+    async fn a_fetch_cut_off_mid_response_stops_after_the_first_error() {
+        use crate::imap::tests::{Turn, scripted_session};
+        use futures_util::StreamExt;
+
+        let raw = "From: ana@example.com\r\nTo: me@example.com\r\nSubject: Lunch\r\n\
+                   Message-ID: <lunch@example.com>\r\n\
+                   Date: Mon, 2 Mar 2026 22:50:14 +0000\r\n\r\nSee you at one.\r\n";
+        let (mut session, _server) = scripted_session(vec![Turn {
+            verb: "UID FETCH",
+            reply: vec![
+                format!("* 1 FETCH (UID 7 BODY[] {{{}}}\r\n{raw})", raw.len()),
+                // Half a response, then the server hangs up.
+                "* 2 FETCH (UID 8 BODY[] {4096}".into(),
+                "Subject: cut off".into(),
+            ],
+        }])
+        .await;
+        let fetches = session
+            .uid_fetch("7:*", "(UID FLAGS BODY.PEEK[])")
+            .await
+            .unwrap();
+
+        // The old loop drains this bound instead of hanging the test.
+        const POLL_BOUND: usize = 1_000;
+        let mut items_polled = 0usize;
+        let stream = fetches.inspect(|_| items_polled += 1).take(POLL_BOUND);
+        let db = Database::open_memory().unwrap();
+        let scan = process_fetched_messages(stream, &db, "acc-1", "me@example.com", "Sent", true)
+            .await
+            .unwrap();
+
+        assert_eq!(items_polled, 2, "polled past the failed stream");
+        assert_eq!(scan.fetch_errors, 1);
+        assert_eq!(scan.messages_indexed, 1);
+        assert_eq!(scan.max_uid, 7);
+    }
+
+    /// UID FETCH results can arrive in any order. With the watermark at 100,
+    /// the server sent UID 110 first and then dropped the connection before
+    /// 101–109. The failed scan must leave the watermark at 100, so the retry
+    /// asks for everything above it again: 101–109 are indexed and 110 is
+    /// not stored twice.
+    #[tokio::test]
+    async fn a_fetch_cut_off_after_an_out_of_order_uid_is_retried_from_the_old_watermark() {
+        use crate::imap::tests::{Turn, scripted_session};
+
+        let fetched = |uid: u32| {
+            let raw = format!(
+                "From: ana@example.com\r\nTo: me@example.com\r\nSubject: Note {uid}\r\n\
+                 Message-ID: <m{uid}@example.com>\r\n\
+                 Date: Mon, 2 Mar 2026 22:50:14 +0000\r\n\r\nbody {uid}\r\n"
+            );
+            format!(
+                "* {uid} FETCH (UID {uid} BODY[] {{{}}}\r\n{raw})",
+                raw.len()
+            )
+        };
+        let select = || Turn {
+            verb: "SELECT",
+            reply: vec![
+                "* 120 EXISTS".into(),
+                "* OK [UIDVALIDITY 7] UIDs valid".into(),
+                "{tag} OK [READ-WRITE] Select completed".into(),
+            ],
+        };
+        let db = Database::open_memory().unwrap();
+        db.set_uidvalidity("acc-1", "INBOX", 7).unwrap();
+        db.set_last_synced_uid("acc-1", "INBOX", 100).unwrap();
+        let scan = async |reply: Vec<String>| {
+            let (mut session, server) = scripted_session(vec![
+                select(),
+                Turn {
+                    verb: "UID FETCH",
+                    reply,
+                },
+            ])
+            .await;
+            let result = scan_folder_for_threads(
+                &mut session,
+                &db,
+                "acc-1",
+                "me@example.com",
+                "INBOX",
+                false,
+                200,
+            )
+            .await;
+            drop(session);
+            (result, server.await.unwrap())
+        };
+
+        let (failed, sent) = scan(vec![
+            fetched(110),
+            // Half of UID 101, then the server hangs up.
+            "* 101 FETCH (UID 101 BODY[] {4096}".into(),
+            "Subject: cut off".into(),
+        ])
+        .await;
+        assert!(failed.is_err(), "a cut-off FETCH read as complete");
+        assert!(sent[1].contains("UID FETCH 101:*"), "{sent:?}");
+        assert_eq!(db.get_last_synced_uid("acc-1", "INBOX").unwrap(), Some(100));
+        assert_eq!(db.get_uidvalidity("acc-1", "INBOX").unwrap(), Some(7));
+
+        let mut reply: Vec<String> = (101..=110).map(fetched).collect();
+        reply.push("{tag} OK Fetch completed".into());
+        let (retried, sent) = scan(reply).await;
+        retried.unwrap();
+        assert!(sent[1].contains("UID FETCH 101:*"), "{sent:?}");
+        assert_eq!(db.get_last_synced_uid("acc-1", "INBOX").unwrap(), Some(110));
+        for uid in 101..=110 {
+            let thread = db
+                .find_thread_by_message_id(&format!("m{uid}@example.com"), "acc-1")
+                .unwrap()
+                .unwrap_or_else(|| panic!("UID {uid} was never indexed"));
+            let copies = db
+                .get_thread_messages(&thread)
+                .unwrap()
+                .into_iter()
+                .filter(|m| m.uid == uid && m.folder == "INBOX")
+                .count();
+            assert_eq!(copies, 1, "UID {uid}");
+        }
     }
 }

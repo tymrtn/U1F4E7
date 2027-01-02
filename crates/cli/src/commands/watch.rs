@@ -943,9 +943,9 @@ where
                     snippet,
                 });
             }
-            Err(e) => {
-                warn!("FETCH parse error (skipping): {e}");
-            }
+            // async-imap yields a transport or decode error again on every
+            // later poll, so the stream cannot be skipped past.
+            Err(e) => return Err(anyhow::anyhow!("UID FETCH {range}: {e}")),
         }
     }
 
@@ -1377,6 +1377,18 @@ mod tests {
     /// An IMAP server on an in-memory pipe: it greets, accepts LOGIN, then
     /// answers the next command with `reply` (`{tag}` is that command's tag).
     async fn scripted_session(reply: Vec<String>) -> async_imap::Session<tokio::io::DuplexStream> {
+        scripted_session_over(reply, |io| io).await
+    }
+
+    /// [`scripted_session`] with the client's end of the duplex wrapped by
+    /// `wrap`.
+    async fn scripted_session_over<T>(
+        reply: Vec<String>,
+        wrap: impl FnOnce(tokio::io::DuplexStream) -> T,
+    ) -> async_imap::Session<T>
+    where
+        T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + std::fmt::Debug + Send,
+    {
         use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
         let (client_io, server_io) = tokio::io::duplex(64 * 1024);
@@ -1395,9 +1407,54 @@ mod tests {
                 write_half.write_all(out.as_bytes()).await.unwrap();
             }
         });
-        let mut client = async_imap::Client::new(client_io);
+        let mut client = async_imap::Client::new(wrap(client_io));
         client.read_response().await.unwrap().unwrap();
         client.login("me", "pw").await.map_err(|(e, _)| e).unwrap()
+    }
+
+    /// The client's end of a scripted connection, failing the test once it
+    /// has been read more than `reads_left` times. A loop that keeps polling a
+    /// dead connection never yields, so no timer could stop it.
+    #[derive(Debug)]
+    struct BoundedReads {
+        io: tokio::io::DuplexStream,
+        reads_left: usize,
+    }
+
+    impl tokio::io::AsyncRead for BoundedReads {
+        fn poll_read(
+            mut self: std::pin::Pin<&mut Self>,
+            cx: &mut std::task::Context<'_>,
+            buf: &mut tokio::io::ReadBuf<'_>,
+        ) -> std::task::Poll<std::io::Result<()>> {
+            assert!(self.reads_left > 0, "kept reading a dead connection");
+            self.reads_left -= 1;
+            std::pin::Pin::new(&mut self.io).poll_read(cx, buf)
+        }
+    }
+
+    impl tokio::io::AsyncWrite for BoundedReads {
+        fn poll_write(
+            mut self: std::pin::Pin<&mut Self>,
+            cx: &mut std::task::Context<'_>,
+            buf: &[u8],
+        ) -> std::task::Poll<std::io::Result<usize>> {
+            std::pin::Pin::new(&mut self.io).poll_write(cx, buf)
+        }
+
+        fn poll_flush(
+            mut self: std::pin::Pin<&mut Self>,
+            cx: &mut std::task::Context<'_>,
+        ) -> std::task::Poll<std::io::Result<()>> {
+            std::pin::Pin::new(&mut self.io).poll_flush(cx)
+        }
+
+        fn poll_shutdown(
+            mut self: std::pin::Pin<&mut Self>,
+            cx: &mut std::task::Context<'_>,
+        ) -> std::task::Poll<std::io::Result<()>> {
+            std::pin::Pin::new(&mut self.io).poll_shutdown(cx)
+        }
     }
 
     /// The watch's starting watermark came from a search whose refusal read
@@ -1422,6 +1479,33 @@ mod tests {
             assert!(err.contains("INBOX"), "{err}");
             assert!(err.contains(expected), "{err}");
         }
+    }
+
+    /// The server dropped the connection mid-FETCH. async-imap yields the same
+    /// transport error on every later poll, and the old loop logged
+    /// "skipping" and polled again forever. The watch stops on the first one
+    /// instead, like every other transport error in its loop.
+    #[tokio::test]
+    async fn a_fetch_cut_off_mid_response_ends_the_watch() {
+        let mut server = scripted_session_over(
+            vec![
+                "* 1 FETCH (UID 1 ENVELOPE (NIL \"hi\" NIL NIL NIL NIL NIL NIL NIL \"<m1@example.com>\"))"
+                    .to_string(),
+                // Half a response, then the server hangs up.
+                "* 2 FETCH (UID 2 BODY[TEXT]<0> {200}".to_string(),
+                "Thanks for".to_string(),
+            ],
+            |io| BoundedReads {
+                io,
+                reads_left: 100,
+            },
+        )
+        .await;
+        let Err(err) = fetch_new_messages(&mut server, 0).await else {
+            panic!("a cut-off FETCH read as complete");
+        };
+        let err = format!("{err:#}");
+        assert!(err.contains("UID FETCH 1:*"), "{err}");
     }
 
     #[tokio::test]
