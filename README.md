@@ -506,7 +506,8 @@ Two optional analyzers are off until you enable them:
 - Left mailbox sidebar with Unified Inbox, Today/Needs Attention, Snoozed,
   Sent, Drafts, All Mail, and account mailboxes
 - Middle message list with a permanent right-side reader
-- Review page for agent drafts waiting on your approval, and a Logs page with
+- Agent drafts wait in Drafts for you to edit, send or discard. The Review page
+  holds drafts that were blocked or parked for a decision, and the Logs page has
   each agent's history
 - Reply / Reply-all with automatic header threading
 - Compose with text/html toggle and file attachments
