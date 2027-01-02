@@ -23,7 +23,6 @@
 //! credential resolution and no action logging — the caller owns those (the CLI
 //! logs; an MCP handler should log equivalently).
 
-use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
 
 use envelope_email_store::Database;
@@ -34,7 +33,8 @@ use crate::errors::ImapError;
 // so there is exactly one implementation shared by the single-message and bulk
 // paths.
 use crate::imap::{
-    self, ImapClient, expunge_uids, imap_mailbox_arg, map_flag_name, validate_imap_input,
+    self, ImapClient, expunge_uids, finish_command, imap_mailbox_arg, map_flag_name,
+    validate_imap_input,
 };
 
 /// Move every UID in `seq_set` from `from` to `to`: UID COPY, then mark
@@ -62,13 +62,17 @@ async fn move_messages(
         .map_err(|e| ImapError::Protocol(format!("UID COPY {seq_set} to {to}: {e}")))?;
 
     {
-        let mut store_stream = session
+        let store_stream = session
             .uid_store(seq_set, "+FLAGS (\\Deleted)")
             .await
             .map_err(|e| {
                 ImapError::Protocol(format!("UID STORE +FLAGS \\Deleted {seq_set}: {e}"))
             })?;
-        while let Some(_item) = store_stream.next().await {}
+        finish_command(
+            store_stream,
+            &format!("UID STORE +FLAGS \\Deleted {seq_set}"),
+        )
+        .await?;
     }
 
     // Scope the expunge to exactly the UIDs we flagged so a per-UID retry never
@@ -117,13 +121,17 @@ async fn delete_messages(
         .await
         .map_err(|e| ImapError::Protocol(format!("SELECT {folder}: {e}")))?;
     {
-        let mut store_stream = session
+        let store_stream = session
             .uid_store(seq_set, "+FLAGS (\\Deleted)")
             .await
             .map_err(|e| {
                 ImapError::Protocol(format!("UID STORE +FLAGS \\Deleted {seq_set}: {e}"))
             })?;
-        while let Some(_item) = store_stream.next().await {}
+        finish_command(
+            store_stream,
+            &format!("UID STORE +FLAGS \\Deleted {seq_set}"),
+        )
+        .await?;
     }
 
     // Scope the expunge to exactly the UIDs we flagged so a per-UID retry never
@@ -158,8 +166,7 @@ async fn store_flag_messages(
         .uid_store(seq_set, &store_query)
         .await
         .map_err(|e| ImapError::Protocol(format!("UID STORE {store_query} {seq_set}: {e}")))?;
-    let mut stream = store_stream;
-    while let Some(_item) = stream.next().await {}
+    finish_command(store_stream, &format!("UID STORE {store_query} {seq_set}")).await?;
     Ok(())
 }
 

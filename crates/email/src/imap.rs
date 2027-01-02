@@ -248,10 +248,25 @@ fn choose_expunge_strategy(has_uidplus: bool, seq_set: &str) -> ExpungeStrategy 
 ///
 /// `seq_set` is validated to contain no injection characters before use.
 pub async fn expunge_uids(client: &mut ImapClient, seq_set: &str) -> Result<(), ImapError> {
+    expunge_uids_in(
+        &mut client.session,
+        &mut client.warned_bare_expunge,
+        seq_set,
+    )
+    .await
+}
+
+async fn expunge_uids_in<T>(
+    session: &mut Session<T>,
+    warned_bare_expunge: &mut bool,
+    seq_set: &str,
+) -> Result<(), ImapError>
+where
+    T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + std::fmt::Debug + Send,
+{
     validate_imap_input(seq_set)?;
 
-    let has_uidplus = client
-        .session
+    let has_uidplus = session
         .capabilities()
         .await
         .map_err(|e| ImapError::Protocol(format!("CAPABILITY: {e}")))?
@@ -259,31 +274,41 @@ pub async fn expunge_uids(client: &mut ImapClient, seq_set: &str) -> Result<(), 
 
     match choose_expunge_strategy(has_uidplus, seq_set) {
         ExpungeStrategy::UidScoped(_) => {
-            let stream = client
-                .session
+            let stream = session
                 .uid_expunge(seq_set)
                 .await
                 .map_err(|e| ImapError::Protocol(format!("UID EXPUNGE {seq_set}: {e}")))?;
-            let mut stream = pin!(stream);
-            while let Some(_item) = stream.next().await {}
+            finish_command(stream, &format!("UID EXPUNGE {seq_set}")).await?;
         }
         ExpungeStrategy::BareAll => {
-            if !client.warned_bare_expunge {
-                client.warned_bare_expunge = true;
+            if !*warned_bare_expunge {
+                *warned_bare_expunge = true;
                 warn!(
                     "server lacks UIDPLUS; falling back to bare EXPUNGE, which removes \
                      ALL \\Deleted messages in the mailbox and may collaterally delete \
                      messages flagged by other sessions"
                 );
             }
-            let expunge_stream = client
-                .session
+            let expunge_stream = session
                 .expunge()
                 .await
                 .map_err(|e| ImapError::Protocol(format!("EXPUNGE: {e}")))?;
-            let mut stream = pin!(expunge_stream);
-            while let Some(_item) = stream.next().await {}
+            finish_command(expunge_stream, "EXPUNGE").await?;
         }
+    }
+    Ok(())
+}
+
+/// Read a command's replies to their end. async-imap yields a transport error
+/// again on every later poll, so skipping errors here would spin forever on a
+/// dropped connection.
+pub(crate) async fn finish_command<S, I>(replies: S, command: &str) -> Result<(), ImapError>
+where
+    S: futures_util::Stream<Item = async_imap::error::Result<I>>,
+{
+    let mut replies = pin!(replies);
+    while let Some(reply) = replies.next().await {
+        reply.map_err(|e| ImapError::Protocol(format!("{command} response: {e}")))?;
     }
     Ok(())
 }
@@ -3186,14 +3211,13 @@ pub async fn move_message(
         .map_err(|e| ImapError::Protocol(format!("UID COPY {uid} to {to}: {e}")))?;
 
     {
-        let mut store_stream = client
+        let store_stream = client
             .session
             .uid_store(&uid_str, "+FLAGS (\\Deleted)")
             .await
             .map_err(|e| ImapError::Protocol(format!("UID STORE +FLAGS \\Deleted {uid}: {e}")))?;
 
-        // Consume the store response stream
-        while let Some(_item) = store_stream.next().await {}
+        finish_command(store_stream, &format!("UID STORE +FLAGS \\Deleted {uid}")).await?;
     }
 
     // Scope the expunge to exactly this UID so we never remove another
@@ -3250,13 +3274,13 @@ pub async fn delete_message(
     let uid_str = uid.to_string();
 
     {
-        let mut store_stream = client
+        let store_stream = client
             .session
             .uid_store(&uid_str, "+FLAGS (\\Deleted)")
             .await
             .map_err(|e| ImapError::Protocol(format!("UID STORE +FLAGS \\Deleted {uid}: {e}")))?;
 
-        while let Some(_item) = store_stream.next().await {}
+        finish_command(store_stream, &format!("UID STORE +FLAGS \\Deleted {uid}")).await?;
     }
 
     // Scope the expunge to exactly this UID so we never remove another
@@ -3392,8 +3416,7 @@ pub async fn set_flag(
         .await
         .map_err(|e| ImapError::Protocol(format!("UID STORE {store_query} {uid}: {e}")))?;
 
-    let mut stream = store_stream;
-    while let Some(_item) = stream.next().await {}
+    finish_command(store_stream, &format!("UID STORE {store_query} {uid}")).await?;
 
     debug!("set flag {imap_flag} on UID {uid} in {folder}");
     Ok(())
@@ -3459,8 +3482,7 @@ pub async fn remove_flag(
         .await
         .map_err(|e| ImapError::Protocol(format!("UID STORE {store_query} {uid}: {e}")))?;
 
-    let mut stream = store_stream;
-    while let Some(_item) = stream.next().await {}
+    finish_command(store_stream, &format!("UID STORE {store_query} {uid}")).await?;
 
     debug!("removed flag {imap_flag} from UID {uid} in {folder}");
     Ok(())
@@ -4468,6 +4490,17 @@ Subject: hi\r\n\r\nbody\r\n";
         Session<tokio::io::DuplexStream>,
         tokio::task::JoinHandle<Vec<String>>,
     ) {
+        scripted_session_over(turns, |io| io).await
+    }
+
+    /// [`scripted_session`], with the client's end of the duplex wrapped.
+    async fn scripted_session_over<T>(
+        turns: Vec<Turn>,
+        wrap: impl FnOnce(tokio::io::DuplexStream) -> T,
+    ) -> (Session<T>, tokio::task::JoinHandle<Vec<String>>)
+    where
+        T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + std::fmt::Debug + Send,
+    {
         use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 
         let (client_io, server_io) = tokio::io::duplex(64 * 1024);
@@ -4519,7 +4552,7 @@ Subject: hi\r\n\r\nbody\r\n";
             received
         });
 
-        let mut client = async_imap::Client::new(client_io);
+        let mut client = async_imap::Client::new(wrap(client_io));
         read_imap_greeting(&mut client, "scripted.test")
             .await
             .unwrap();
@@ -4529,6 +4562,95 @@ Subject: hi\r\n\r\nbody\r\n";
             .map_err(|(e, _)| e)
             .unwrap();
         (session, server)
+    }
+
+    /// The client's end of a scripted connection, failing the test once it
+    /// has been read more than `reads_left` times. A loop that keeps polling a
+    /// dead connection never yields, so no timer could stop it.
+    #[derive(Debug)]
+    struct BoundedReads {
+        io: tokio::io::DuplexStream,
+        reads_left: usize,
+    }
+
+    impl tokio::io::AsyncRead for BoundedReads {
+        fn poll_read(
+            mut self: std::pin::Pin<&mut Self>,
+            cx: &mut std::task::Context<'_>,
+            buf: &mut tokio::io::ReadBuf<'_>,
+        ) -> std::task::Poll<std::io::Result<()>> {
+            assert!(self.reads_left > 0, "kept reading a dead connection");
+            self.reads_left -= 1;
+            std::pin::Pin::new(&mut self.io).poll_read(cx, buf)
+        }
+    }
+
+    impl tokio::io::AsyncWrite for BoundedReads {
+        fn poll_write(
+            mut self: std::pin::Pin<&mut Self>,
+            cx: &mut std::task::Context<'_>,
+            buf: &[u8],
+        ) -> std::task::Poll<std::io::Result<usize>> {
+            std::pin::Pin::new(&mut self.io).poll_write(cx, buf)
+        }
+
+        fn poll_flush(
+            mut self: std::pin::Pin<&mut Self>,
+            cx: &mut std::task::Context<'_>,
+        ) -> std::task::Poll<std::io::Result<()>> {
+            std::pin::Pin::new(&mut self.io).poll_flush(cx)
+        }
+
+        fn poll_shutdown(
+            mut self: std::pin::Pin<&mut Self>,
+            cx: &mut std::task::Context<'_>,
+        ) -> std::task::Poll<std::io::Result<()>> {
+            std::pin::Pin::new(&mut self.io).poll_shutdown(cx)
+        }
+    }
+
+    /// The server dropped the connection halfway through its reply to an
+    /// expunge. The old code threw each error away and polled again, and
+    /// async-imap repeats a transport error on every poll, so a delete or a
+    /// move hung at full CPU without a word in the log.
+    #[tokio::test]
+    async fn an_expunge_cut_off_mid_response_fails_instead_of_hanging() {
+        for capability in ["IMAP4rev1 UIDPLUS", "IMAP4rev1"] {
+            let verb = if capability.contains("UIDPLUS") {
+                "UID EXPUNGE"
+            } else {
+                "EXPUNGE"
+            };
+            let (mut session, _server) = scripted_session_over(
+                vec![
+                    Turn {
+                        verb: "CAPABILITY",
+                        reply: vec![
+                            format!("* CAPABILITY {capability}"),
+                            "{tag} OK Capability completed".into(),
+                        ],
+                    },
+                    Turn {
+                        verb,
+                        reply: vec![
+                            "* 1 EXPUNGE".into(),
+                            // Half a response, then the server hangs up.
+                            "* 2 FETCH (UID 8 BODY[] {4096}".into(),
+                            "Subject: cut off".into(),
+                        ],
+                    },
+                ],
+                |io| BoundedReads {
+                    io,
+                    reads_left: 100,
+                },
+            )
+            .await;
+            let err = expunge_uids_in(&mut session, &mut false, "7")
+                .await
+                .expect_err("a cut-off expunge read as done");
+            assert!(err.to_string().contains(verb), "{err}");
+        }
     }
 
     fn append_turn() -> Turn {
