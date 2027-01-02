@@ -3663,7 +3663,7 @@ fn imap_envelope_addresses(addrs: &Option<Vec<imap_proto::types::Address<'_>>>) 
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use std::sync::Arc;
 
@@ -4295,9 +4295,9 @@ Subject: hi\r\n\r\nbody\r\n";
     /// A command ending in a `{N}` literal gets the first line (the `+`
     /// continuation), then the server reads the N literal bytes and sends the
     /// remaining lines.
-    struct Turn {
-        verb: &'static str,
-        reply: Vec<String>,
+    pub(crate) struct Turn {
+        pub(crate) verb: &'static str,
+        pub(crate) reply: Vec<String>,
     }
 
     fn sasl_creds(password: &str, token: Option<&str>) -> AccountWithCredentials {
@@ -4462,7 +4462,7 @@ Subject: hi\r\n\r\nbody\r\n";
     /// Log in over an in-memory duplex against a server that plays `turns` in
     /// order. The server task fails if the client sends anything else, and
     /// returns the command lines it received after LOGIN.
-    async fn scripted_session(
+    pub(crate) async fn scripted_session(
         turns: Vec<Turn>,
     ) -> (
         Session<tokio::io::DuplexStream>,

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A dropped mail connection no longer fills the disk. When a server hung up while Envelope was reading a folder to build conversations, Envelope logged the error and read the dead connection again, forever, so the dashboard's log could grow by tens of gigabytes in an hour. `envelope watch` had the same loop. The folder scan now stops at the first error and asks for the same messages again next time, and `envelope watch` exits with the error.
+
 ## [1.3.27] — 2027-01-01
 
 ### Fixed
