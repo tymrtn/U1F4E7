@@ -1767,11 +1767,25 @@ pub async fn append_message_with_date(
     internal_date: Option<DateTime<FixedOffset>>,
     rfc822: &[u8],
 ) -> Result<(), ImapError> {
-    validate_imap_input(folder)?;
-    let date = internal_date.map(|d| d.format("%d-%b-%Y %H:%M:%S %z").to_string());
+    append_message_with_date_in(&mut client.session, folder, flags, internal_date, rfc822).await
+}
 
-    client
-        .session
+async fn append_message_with_date_in<T>(
+    session: &mut Session<T>,
+    folder: &str,
+    flags: &str,
+    internal_date: Option<DateTime<FixedOffset>>,
+    rfc822: &[u8],
+) -> Result<(), ImapError>
+where
+    T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + std::fmt::Debug + Send,
+{
+    validate_imap_input(folder)?;
+    // The library places the date in the command as given, so the quotes that
+    // RFC 3501 requires around it go here.
+    let date = internal_date.map(|d| d.format("\"%d-%b-%Y %H:%M:%S %z\"").to_string());
+
+    session
         .append(folder, Some(flags), date.as_deref(), rfc822)
         .await
         .map_err(|e| ImapError::Protocol(format!("APPEND to {folder}: {e}")))?;
@@ -4542,6 +4556,41 @@ Subject: hi\r\n\r\nbody\r\n";
     }
 
     const DRAFT_RFC822: &[u8] = b"Subject: draft\r\n\r\nbody\r\n";
+
+    /// RFC 3501 `date-time` is a quoted string. Sent bare, a strict server reads
+    /// its three words as extra arguments and refuses the APPEND, so
+    /// `envelope backup restore` and `envelope migrate` copied nothing.
+    #[tokio::test]
+    async fn an_append_sends_its_date_in_quotes() {
+        let received = DateTime::parse_from_rfc3339("2026-05-04T09:08:07+02:00").unwrap();
+        let (mut session, server) = scripted_session(vec![append_turn(), append_turn()]).await;
+
+        append_message_with_date_in(&mut session, "Old Mail", "()", Some(received), DRAFT_RFC822)
+            .await
+            .unwrap();
+        append_message_with_date_in(&mut session, "Old Mail", r"(\Seen)", None, DRAFT_RFC822)
+            .await
+            .unwrap();
+
+        let commands = append_commands(server.await.unwrap());
+        assert_eq!(
+            commands,
+            [
+                r#"APPEND "Old Mail" () "04-May-2026 09:08:07 +0200" {24}"#,
+                r#"APPEND "Old Mail" (\Seen) {24}"#,
+            ]
+        );
+    }
+
+    /// The APPEND command lines a scripted server received, without their tags.
+    fn append_commands(received: Vec<String>) -> Vec<String> {
+        received
+            .iter()
+            .filter_map(|line| line.trim_end().split_once(' '))
+            .filter(|(_, command)| command.starts_with("APPEND "))
+            .map(|(_, command)| command.to_string())
+            .collect()
+    }
 
     /// Regression: the SPECIAL-USE lookup stopped reading the LIST reply at the
     /// `\Drafts` line. The tagged OK, plus any `* LIST` lines after Drafts,

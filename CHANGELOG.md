@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `envelope backup restore` and `envelope migrate` copy mail again. Envelope sent each message's original date without the quotes the mail standard requires, so a server that checks it, such as Migadu's, refused every message: the run ended in an error and nothing was copied. Both commands now keep the original date.
+
 ## [1.3.27] — 2027-01-01
 
 ### Fixed
